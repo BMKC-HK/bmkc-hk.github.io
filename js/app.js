@@ -1,0 +1,472 @@
+/* 善意榜 — 介面層 */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+
+const esc = (s) => String(s == null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+const state = {
+  tab: 'rank',
+  entries: [],
+  loading: false,
+  err: '',
+  adminPass: '',
+  adminRows: null,
+  photo: '',      // 投稿相片 data URL
+  voted: votedSet(),
+  taps: 0,
+};
+
+/* ---------------- 小工具 ---------------- */
+let toastTimer = null;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+function openSheet(html) {
+  const s = $('#sheet');
+  s.innerHTML = '<div class="panel">' + html + '</div>';
+  s.hidden = false;
+  document.body.style.overflow = 'hidden';
+}
+function closeSheet() {
+  const s = $('#sheet');
+  s.hidden = true; s.innerHTML = '';
+  document.body.style.overflow = '';
+}
+
+async function compressImage(file, max = 640, quality = 0.72) {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((res, rej) => {
+      const i = new Image();
+      i.onload = () => res(i); i.onerror = () => rej(new Error('圖片讀取失敗'));
+      i.src = url;
+    });
+    const scale = Math.min(1, max / Math.max(img.width || 1, img.height || 1));
+    const w = Math.max(1, Math.round((img.width || max) * scale));
+    const h = Math.max(1, Math.round((img.height || max) * scale));
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    let out = c.toDataURL('image/jpeg', quality);
+    let q = quality;
+    while (out.length > 240000 && q > 0.35) { q -= 0.12; out = c.toDataURL('image/jpeg', q); }
+    return out;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+const avatarFor = (e) => e.photo || avatarDataURL(e.name || '?');
+
+/* ---------------- 資料 ---------------- */
+async function loadBoard() {
+  state.loading = true; state.err = '';
+  render();
+  try {
+    state.entries = await DB.board();
+  } catch (e) {
+    state.err = e.message || '載入失敗';
+  } finally {
+    state.loading = false;
+    render();
+  }
+}
+
+function go(tab) {
+  if (state.tab === tab && $('#view').innerHTML) return;
+  state.tab = tab;
+  render();
+  window.scrollTo({ top: 0, behavior: 'instant' in window ? 'instant' : 'auto' });
+}
+
+/* ---------------- 畫面 ---------------- */
+function viewRank() {
+  if (state.loading && !state.entries.length) {
+    return '<div class="empty"><div class="big">…</div>正在載入榜單</div>';
+  }
+  if (state.err) {
+    return `<div class="stack"><div class="notice err">${esc(state.err)}</div>
+      <button class="btn ghost block" data-act="reload">重新載入</button></div>`;
+  }
+  const rows = state.entries;
+  if (!rows.length) {
+    return `<div class="empty"><div class="big">🌱</div>榜單仍是空白<br><span class="tiny">成為第一個提名善良的人</span>
+      <div style="margin-top:16px"><button class="btn" data-go="submit">立即投稿</button></div></div>`;
+  }
+  const total = rows.reduce((a, r) => a + (r.votes || 0), 0);
+  const cards = rows.map((r, i) => {
+    const g = i === 0 ? 'g1' : i === 1 ? 'g2' : i === 2 ? 'g3' : '';
+    const voted = state.voted.has(r.id);
+    return `<article class="card entry ${i < 3 ? 'is-top' : ''}" data-id="${esc(r.id)}">
+      <div class="rank ${g}">${i + 1}</div>
+      <img class="avatar" src="${esc(avatarFor(r))}" alt="${esc(r.name)}" loading="lazy">
+      <div class="body">
+        <div class="who">${esc(r.name)}${r.class_label ? `<span class="cls">${esc(r.class_label)}</span>` : ''}
+          <button class="kebab" data-act="menu" aria-label="更多">⋯</button></div>
+        <div class="story" data-story>${esc(r.story)}</div>
+      </div>
+      <div class="votebox">
+        <button class="vbtn" data-act="vote" ${voted ? 'disabled' : ''} aria-label="投票給 ${esc(r.name)}">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7.5-4.7-9.3-9A5.2 5.2 0 0 1 12 6.6 5.2 5.2 0 0 1 21.3 12c-1.8 4.3-9.3 9-9.3 9z"/></svg>
+          <span class="n" data-votes>${r.votes || 0}</span>
+        </button>
+        <span class="vlabel">${voted ? '已投票' : '投票'}</span>
+      </div>
+    </article>`;
+  }).join('');
+
+  return `<div class="stack">
+    ${DB.mode === 'local' ? `<div class="notice warn">示範模式：資料只存在這部裝置，其他人看不到。接上雲端後即為公開榜單。</div>` : ''}
+    <div class="sechead"><h2>本期榜單</h2><span class="tiny muted">${rows.length} 位 · 共 ${total} 票</span></div>
+    <div class="list" id="list">${cards}</div>
+    <p class="tiny muted" style="text-align:center;margin:14px 0 0">只記善事，不作比較以外的人身評論。</p>
+  </div>`;
+}
+
+function viewSubmit() {
+  return `<div class="stack">
+    <div class="card pad">
+      <h3 style="margin:0 0 2px;font-size:16px">提名一位善良的人</h3>
+      <p class="tiny muted" style="margin:0 0 14px">寫下一件真實發生過的善事，比任何形容詞都有力。</p>
+
+      <label class="field"><span>姓名或稱呼 <em style="color:#D92D20;font-style:normal">*</em></span>
+        <input class="input" id="f-name" maxlength="40" placeholder="例：陳老師、阿晴、圖書館姨姨" autocomplete="off">
+      </label>
+
+      <label class="field"><span>班別或身份 <span class="hint">（可留空）</span></span>
+        <input class="input" id="f-class" maxlength="20" placeholder="例：4B、英文科、校工" autocomplete="off">
+      </label>
+
+      <label class="field"><span>他做過的好事 <em style="color:#D92D20;font-style:normal">*</em></span>
+        <textarea class="input" id="f-story" maxlength="600" placeholder="例：我數學一直跟不上，他每個小息都留下來陪我重做題目，從來沒有不耐煩。"></textarea>
+        <div class="counter"><span id="c-story">0</span>/600</div>
+      </label>
+
+      <div class="field">
+        <span style="display:block;font-size:12.5px;font-weight:700;color:#344054;margin-bottom:5px">相片 <span class="hint" style="font-weight:400;color:var(--muted)">（可留空）</span></span>
+        <div class="photopick">
+          <div class="prev" id="prev">未選擇</div>
+          <div style="flex:1">
+            <button class="btn ghost" data-act="pick">選擇相片</button>
+            <button class="btn ghost" data-act="clearpic" style="margin-left:6px">清除</button>
+            <p class="tiny muted" style="margin:6px 0 0">會自動壓縮。只上載你已獲對方同意的相片。</p>
+          </div>
+          <input type="file" id="f-photo" accept="image/*" class="hidden">
+        </div>
+      </div>
+
+      <label class="check" style="margin:4px 0 14px">
+        <input type="checkbox" id="f-consent">
+        <span>我確認內容真實，並已獲得當事人同意公開其姓名及相片；日後對方要求下架，我會配合。</span>
+      </label>
+
+      <button class="btn block" id="f-submit" data-act="submit">送出提名</button>
+    </div>
+    <div class="notice ok">提名會即時公開。任何人（包括當事人）都可以在卡片選單要求移除。</div>
+  </div>`;
+}
+
+function viewMe() {
+  const votedCount = state.voted.size;
+  return `<div class="stack">
+    <div class="card pad">
+      <div class="between"><div><div style="font-weight:700">我的裝置</div>
+        <div class="tiny muted">只用於防止重複投票，不含任何個人資料</div></div>
+        <span class="tiny muted" style="font-family:ui-monospace,monospace">${esc(deviceId())}</span></div>
+      <div style="height:1px;background:var(--line);margin:12px 0"></div>
+      <div class="between"><span class="tiny">已投票</span><strong>${votedCount} 次</strong></div>
+    </div>
+
+    <div class="card pad">
+      <div style="font-weight:700;margin-bottom:6px">想自己的資料下架？</div>
+      <p class="tiny muted" style="margin:0 0 10px">如榜上有你的姓名或相片而你不同意，請在該卡片按「⋯」→「要求移除」，管理員會盡快處理。亦可直接請老師或同學代為通知。</p>
+      <div class="tiny muted">本榜只記錄善事，不接受貶損、嘲笑或人身攻擊的內容。</div>
+    </div>
+
+    <div class="card pad">
+      <div class="between"><span class="tiny muted">資料來源</span><strong class="tiny">${DB.mode === 'local' ? '本機示範資料' : '雲端共用榜單'}</strong></div>
+      <div class="between" style="margin-top:6px"><span class="tiny muted">版本</span>
+        <span class="tiny" id="ver">1.0.0</span></div>
+    </div>
+  </div>`;
+}
+
+function render() {
+  const view = $('#view');
+  const html = state.tab === 'rank' ? viewRank() : state.tab === 'submit' ? viewSubmit() : viewMe();
+  view.innerHTML = html;
+  document.body.dataset.tab = state.tab;
+  $$('.tabbar button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.go === state.tab)));
+  bind();
+}
+
+/* ---------------- 事件 ---------------- */
+function bind() {
+  $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
+
+  // 內文被截斷才顯示「展開全文」
+  $$('.entry').forEach(card => {
+    const s = $('[data-story]', card);
+    if (!s || s.scrollHeight - s.clientHeight <= 3) return;
+    const b = document.createElement('span');
+    b.className = 'more';
+    b.dataset.act = 'expand';
+    b.textContent = '展開全文';
+    s.after(b);
+  });
+
+  if (state.tab === 'submit') {
+    const story = $('#f-story'), c = $('#c-story');
+    if (story) {
+      story.oninput = () => { c.textContent = story.value.length; };
+      if (story.value) c.textContent = story.value.length;
+    }
+    const f = $('#f-photo');
+    if (f) f.onchange = async () => {
+      const file = f.files && f.files[0];
+      if (!file) return;
+      if (!/^image\//.test(file.type)) { toast('請選擇圖片檔'); return; }
+      if (file.size > 12 * 1024 * 1024) { toast('圖片過大（上限 12MB）'); return; }
+      const prev = $('#prev'); prev.textContent = '處理中…';
+      try {
+        state.photo = await compressImage(file);
+        prev.innerHTML = `<img src="${state.photo}" alt="預覽">`;
+      } catch (e) { prev.textContent = '失敗'; toast('圖片處理失敗，請換一張'); }
+    };
+  }
+
+  // 另一個管理入口：連點版本號 5 次
+  const ver = $('#ver');
+  if (ver) {
+    let t = 0;
+    ver.onclick = () => {
+      if (++t >= 5) { t = 0; openAdmin(); }
+      setTimeout(() => { t = 0; }, 2000);
+    };
+  }
+}
+
+document.addEventListener('click', async (ev) => {
+  const t = ev.target.closest('[data-act]');
+  if (!t) return;
+  const act = t.dataset.act;
+
+  if (act === 'reload') { loadBoard(); return; }
+
+  if (act === 'expand') {
+    const card = t.closest('.entry');
+    const s = $('[data-story]', card);
+    s.classList.add('open'); t.remove(); return;
+  }
+
+  if (act === 'vote') {
+    const card = t.closest('.entry');
+    const id = card.dataset.id;
+    if (state.voted.has(id)) return;
+    t.disabled = true;
+    try {
+      const n = await DB.vote(id);
+      state.voted.add(id);
+      $('[data-votes]', t).textContent = n;
+      const lbl = card.querySelector('.vlabel');
+      if (lbl) lbl.textContent = '已投票';
+      toast('已投一票，謝謝你讓善事被看見');
+    } catch (e) {
+      const msg = (e.message || '').includes('already') || (e.message || '').includes('重複') ? '你已經投過這一票' : (e.message || '投票失敗');
+      toast(msg);
+      if (msg.includes('已經')) { state.voted.add(id); render(); }
+      else t.disabled = false;
+    }
+    return;
+  }
+
+  if (act === 'pick') { $('#f-photo').click(); return; }
+  if (act === 'clearpic') { state.photo = ''; $('#prev').textContent = '未選擇'; $('#f-photo').value = ''; return; }
+
+  if (act === 'submit') {
+    const name = $('#f-name').value.trim();
+    const cls = $('#f-class').value.trim();
+    const story = $('#f-story').value.trim();
+    const consent = $('#f-consent').checked;
+    if (name.length < 1) { toast('請填寫姓名或稱呼'); $('#f-name').focus(); return; }
+    if (story.length < 8) { toast('請多寫一點：具體發生過甚麼事'); $('#f-story').focus(); return; }
+    if (!consent) { toast('請先確認已獲得當事人同意'); return; }
+    t.disabled = true; t.textContent = '送出中…';
+    try {
+      await DB.submit({ name, class_label: cls, story, photo: state.photo, device: deviceId() });
+      state.photo = '';
+      openSheet(`<h3>已送出，謝謝你</h3>
+        <p class="sheet-sub">這份善意已經在榜上。若當事人日後不同意，可隨時要求移除。</p>
+        <button class="btn block" data-act="close-sheet">看看榜單</button>
+        <button class="btn ghost block" style="margin-top:8px" data-act="again">再提名一位</button>`);
+      await loadBoard();
+    } catch (e) {
+      toast(e.message || '送出失敗，請再試');
+      t.disabled = false; t.textContent = '送出提名';
+    }
+    return;
+  }
+
+  if (act === 'close-sheet') { closeSheet(); go('rank'); return; }
+  if (act === 'again') { closeSheet(); go('submit'); return; }
+  if (act === 'sheet-close') { closeSheet(); return; }
+
+  if (act === 'menu') {
+    const card = t.closest('.entry');
+    state.flagId = card.dataset.id;
+    openSheet(`<h3>${esc(card.querySelector('.who').textContent.replace('⋯', '').trim())}</h3>
+      <p class="sheet-sub">如果這是你的資料而你不希望公開，或內容有不實之處，請告知。</p>
+      <button class="btn ghost block" data-act="flag">要求移除這則提名</button>
+      <button class="btn ghost block" data-act="sheet-close" style="margin-top:8px">取消</button>`);
+    return;
+  }
+
+  if (act === 'flag') {
+    openSheet(`<div class="stack">
+      <h3>要求移除</h3>
+      <p class="sheet-sub">簡單說明原因，管理員會盡快處理。</p>
+      <textarea class="input" id="flag-note" maxlength="200" placeholder="例：我是當事人，不希望相片公開"></textarea>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" data-act="flag-send">送出申請</button>
+        <button class="btn ghost" data-act="sheet-close">取消</button>
+      </div></div>`);
+    return;
+  }
+
+  if (act === 'flag-send') {
+    const note = ($('#flag-note').value || '').trim() || '要求移除';
+    try { await DB.flag(state.flagId, note); toast('已送出申請，管理員會盡快處理'); closeSheet(); }
+    catch (e) { toast(e.message || '送出失敗'); }
+    return;
+  }
+
+  /* ---- 管理 ---- */
+  if (act === 'admin-login') {
+    const pass = $('#admin-pass').value;
+    if (!pass) { toast('請輸入管理密碼'); return; }
+    try {
+      const ok = await DB.adminAuth(pass);
+      if (!ok) { toast('密碼不正確'); return; }
+      state.adminPass = pass;
+      await openAdmin();
+    } catch (e) { toast(e.message || '驗證失敗'); }
+    return;
+  }
+
+  if (act === 'admin-out') { state.adminPass = ''; closeSheet(); toast('已登出管理'); return; }
+
+  if (act === 'admin-op') {
+    const { op, id } = t.dataset;
+    try {
+      if (op === 'votes') {
+        const cur = $('.entry-votes', t.closest('.arow'));
+        const v = prompt('輸入新的票數：', cur ? cur.dataset.v : '0');
+        if (v === null) return;
+        await DB.adminOp('votes', id, v, state.adminPass);
+        toast('票數已更新');
+      } else if (op === 'delete') {
+        if (!confirm('確定刪除這則提名？')) return;
+        await DB.adminOp('delete', id, null, state.adminPass);
+        toast('已刪除');
+      } else {
+        await DB.adminOp(op, id, null, state.adminPass);
+        toast(op === 'hide' ? '已隱藏' : '已公開');
+      }
+      await openAdmin(); await loadBoard();
+    } catch (e) { toast(e.message || '操作失敗'); }
+    return;
+  }
+
+  if (act === 'admin-export') {
+    try {
+      const rows = await DB.exportAll(state.adminPass);
+      const blob = new Blob([JSON.stringify(rows, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'kindness-board-' + new Date().toISOString().slice(0, 10) + '.json';
+      a.click(); URL.revokeObjectURL(a.href);
+    } catch (e) { toast(e.message || '匯出失敗'); }
+    return;
+  }
+
+  if (act === 'share') {
+    const url = location.href.split('#')[0];
+    try {
+      if (navigator.share) await navigator.share({ title: '善意榜', url });
+      else { await navigator.clipboard.writeText(url); toast('連結已複製'); }
+    } catch {}
+    return;
+  }
+});
+
+async function openAdmin() {
+  if (!state.adminPass) {
+    openSheet(`<h3>管理員登入</h3>
+      <p class="sheet-sub">只有管理員可以隱藏、刪除或修改票數。</p>
+      <input class="input" id="admin-pass" type="password" placeholder="管理密碼" autocomplete="current-password">
+      <button class="btn block" data-act="admin-login" style="margin-top:10px">登入</button>
+      <button class="btn ghost block" data-act="sheet-close" style="margin-top:8px">取消</button>`);
+    setTimeout(() => { const p = $('#admin-pass'); if (p) p.focus(); }, 60);
+    return;
+  }
+  let rows;
+  try { rows = await DB.adminList(state.adminPass); }
+  catch (e) { toast(e.message || '讀取失敗'); return; }
+
+  rows.sort((a, b) => (b.flag_note ? 1 : 0) - (a.flag_note ? 1 : 0) || b.votes - a.votes);
+  const flags = rows.filter(r => r.flag_note).length;
+  const list = rows.map(r => `<div class="arow">
+      ${r.photo ? `<img src="${esc(r.photo)}" alt="">` : `<div class="ph" style="background:${r.status === 'hidden' ? '#98A2B3' : '#0E9F6E'}">${esc((r.name || '?').charAt(0))}</div>`}
+      <div class="a-main">
+        <div class="a-name">${esc(r.name)}${r.class_label ? ` <span class="tiny muted">${esc(r.class_label)}</span>` : ''}</div>
+        <div class="a-meta entry-votes" data-v="${r.votes}">${r.votes} 票${r.status === 'hidden' ? ' · 已隱藏' : ''}${r.flag_note ? ' · <span style="color:#B54708">要求移除：' + esc(r.flag_note) + '</span>' : ''}</div>
+      </div>
+      <div>
+        <button class="mini ${r.status === 'hidden' ? '' : 'on'}" data-act="admin-op" data-op="${r.status === 'hidden' ? 'show' : 'hide'}" data-id="${esc(r.id)}">${r.status === 'hidden' ? '公開' : '隱藏'}</button>
+        <button class="mini" data-act="admin-op" data-op="votes" data-id="${esc(r.id)}">票數</button>
+        <button class="mini del" data-act="admin-op" data-op="delete" data-id="${esc(r.id)}">刪除</button>
+      </div>
+    </div>`).join('');
+
+  openSheet(`<div class="between" style="margin-bottom:8px">
+      <h3 style="margin:0">管理台</h3>
+      <button class="mini" data-act="admin-out">登出</button>
+    </div>
+    <p class="sheet-sub">共 ${rows.length} 則· ${flags ? `<span style="color:#B54708;font-weight:700">${flags} 個移除申請</span>` : '沒有移除申請'}</p>
+    <div style="max-height:52vh;overflow:auto">${list || '<p class="tiny muted">沒有資料</p>'}</div>
+    <div class="row" style="margin-top:12px">
+      <button class="btn ghost" data-act="admin-export">匯出 JSON</button>
+      <button class="btn ghost" data-act="sheet-close">關閉</button>
+    </div>`);
+}
+
+/* 卡片選單：記住要移除的 id */
+document.addEventListener('click', (ev) => {
+  const c = ev.target.closest('.entry');
+  if (c && c.dataset.id) state.flagId = c.dataset.id;
+}, true);
+
+/* ---------------- 隱藏的管理入口 ---------------- */
+$('#logo').addEventListener('click', () => {
+  state.taps = (state.taps || 0) + 1;
+  if (state.taps >= 7) { state.taps = 0; openAdmin(); }
+  setTimeout(() => { state.taps = 0; }, 2500);
+});
+
+/* ---------------- 啟動 ---------------- */
+(async function boot() {
+  if (DB.mode === 'supabase') await loadBoard();
+  else { state.entries = await DB.board(); render(); }
+
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    try { await navigator.serviceWorker.register('sw.js'); } catch {}
+  }
+  if (location.hash === '#admin') openAdmin();
+})();

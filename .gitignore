@@ -1,0 +1,7 @@
+_test/
+tools/
+node_modules/
+*.log
+is-a-dev/
+.dbpass.txt
+.adminpass.txt
