@@ -14,8 +14,18 @@
 
 ## 管理密碼
 
-- 示範（本機）模式預設：`kindness2026`（可在 `js/backend.js` 的 `LocalDB.adminAuth` 修改）
-- 雲端模式：設定於 `sql/setup.sql` 的 `board_secrets` 表。
+- 雲端模式：存於 Supabase `board_secrets` 表（`k = 'admin_pass'`），本機副本在 `.adminpass.txt`（已 gitignore，不會上載）。
+- 修改方法：Supabase SQL Editor 執行
+  `update public.board_secrets set v = '新密碼' where k = 'admin_pass';`
+- 本機示範模式：預設 `kindness2026`（`js/backend.js` 內 `LocalDB.adminAuth`）。
+
+## 已接上的後台
+
+- Supabase 專案：`gctfofsribrjewqcgqij`（Asia-Pacific，Free）
+- 前端用 publishable key（可公開，受 RLS 保護）；`service_role` 從未出現在前端。
+- 資料表：`entries`、`votes_log`、`board_secrets`。
+- 資料庫密碼：`.dbpass.txt`（本機，已 gitignore）。如曾外洩，請在 Dashboard → Project Settings → Database → Reset database password 重設。
+
 
 ## 接上雲端（讓所有人看到同一份榜單）
 
