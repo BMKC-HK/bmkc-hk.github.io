@@ -158,7 +158,7 @@ function viewRank() {
       <div class="rank ${g}">${feat ? '★' : pos + 1}</div>
       <img class="avatar" src="${esc(avatarFor(r))}" alt="${esc(r.name)}" loading="lazy">
       <div class="body">
-        <div class="who">${feat ? '<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5l4.2 4L12 4.5l4.8 7L21 7.5l-1.9 10.8H4.9L3 7.5z"/></svg>' : ''}${esc(r.name)}${feat ? '<span class="host-badge">主角</span>' : ''}${r.class_label ? `<span class="cls">${esc(r.class_label)}</span>` : ''}
+        <div class="who">${feat ? '<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5l4.2 4L12 4.5l4.8 7L21 7.5l-1.9 10.8H4.9L3 7.5z"/></svg>' : ''}${esc(r.name)}${r.class_label ? `<span class="cls">${esc(r.class_label)}</span>` : ''}
           <button class="kebab" data-act="menu" aria-label="更多">⋯</button></div>
         <div class="story" data-story>${esc(r.story)}</div>
       </div>
