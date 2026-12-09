@@ -580,7 +580,7 @@ async function openAdmin() {
         <div class="a-meta entry-votes" data-v="${r.votes}">${r.votes} 票${r.status === 'hidden' ? ' · 已隱藏' : ''}${r.flag_note ? ' · <span style="color:#B54708">要求移除：' + esc(r.flag_note) + '</span>' : ''}</div>
         <div class="a-actions">
           <button class="mini" data-act="admin-edit" data-id="${esc(r.id)}">編輯</button>
-          ${r.flag_note ? `<button class="mini" data-act="admin-photo" data-id="${esc(r.id)}">自拍照</button>
+          ${r.flag_note ? `${r.has_selfie ? `<button class="mini" data-act="admin-photo" data-id="${esc(r.id)}">自拍照</button>` : ''}
             <button class="mini" data-act="admin-reject" data-id="${esc(r.id)}">駁回</button>` : ''}
           <button class="mini ${r.status === 'hidden' ? '' : 'on'}" data-act="admin-op" data-op="${r.status === 'hidden' ? 'show' : 'hide'}" data-id="${esc(r.id)}">${r.status === 'hidden' ? '公開' : '隱藏'}</button>
           <button class="mini" data-act="admin-op" data-op="votes" data-id="${esc(r.id)}">票數</button>

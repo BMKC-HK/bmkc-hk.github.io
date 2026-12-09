@@ -125,7 +125,10 @@ const LocalDB = {
     return true;
   },
   async adminAuth(pass) { return pass === (LS.get('kb.pass', '') || 'kindness2026'); },
-  async adminList() { return this.all().filter(r => r.status !== 'deleted'); },
+  async adminList() {
+    return this.all().filter(r => r.status !== 'deleted')
+      .map(r => ({ ...r, has_selfie: !!r.flag_photo }));
+  },
   async adminUpdate(id, f) {
     const rows = this.all();
     const row = rows.find(r => r.id === id);
