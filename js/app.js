@@ -146,16 +146,16 @@ function viewRank() {
       <div style="margin-top:16px"><button class="btn" data-go="submit">立即投稿</button></div></div>`;
   }
   const total = rows.reduce((a, r) => a + (r.votes || 0), 0);
-  const featured = rows.filter(r => r.featured);
-  const rest = rows.filter(r => !r.featured);
-  const ordered = [...featured, ...rest];
+  const pinnedRows = rows.filter(r => r.pinned);
+  const rest = rows.filter(r => !r.pinned);
+  const ordered = [...pinnedRows, ...rest];
   const cards = ordered.map((r, i) => {
     const pos = rows.indexOf(r);                       // 真實票數排名（0 基）
     const g = pos === 0 ? 'g1' : pos === 1 ? 'g2' : pos === 2 ? 'g3' : '';
     const voted = state.voted.has(r.id);
     const feat = !!r.featured;
     return `<article class="card entry ${feat ? 'featured' : ''} ${pos < 3 ? 'is-top' : ''}" data-id="${esc(r.id)}">
-      <div class="rank ${g}">${feat ? '★' : pos + 1}</div>
+      <div class="rank ${g} ${r.pinned ? 'top' : ''}">${r.pinned ? 'TOP' : feat ? '★' : pos + 1}</div>
       <img class="avatar" src="${esc(avatarFor(r))}" alt="${esc(r.name)}" loading="lazy">
       <div class="body">
         <div class="who">${feat ? '<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5l4.2 4L12 4.5l4.8 7L21 7.5l-1.9 10.8H4.9L3 7.5z"/></svg>' : ''}${esc(r.name)}${r.class_label ? `<span class="cls">${esc(r.class_label)}</span>` : ''}
@@ -586,6 +586,7 @@ async function openAdmin() {
         <div class="a-actions">
           <button class="mini" data-act="admin-edit" data-id="${esc(r.id)}">編輯</button>
           <button class="mini ${r.featured ? 'on' : ''}" data-act="admin-op" data-op="${r.featured ? 'unfeature' : 'feature'}" data-id="${esc(r.id)}">${r.featured ? '取消主角' : '主角'}</button>
+          <button class="mini ${r.pinned ? 'on' : ''}" data-act="admin-op" data-op="${r.pinned ? 'unpin' : 'pin'}" data-id="${esc(r.id)}">${r.pinned ? '取消置頂' : '置頂'}</button>
           ${r.flag_note ? `${r.has_selfie ? `<button class="mini" data-act="admin-photo" data-id="${esc(r.id)}">自拍照</button>` : ''}
             <button class="mini" data-act="admin-reject" data-id="${esc(r.id)}">駁回</button>` : ''}
           <button class="mini ${r.status === 'hidden' ? '' : 'on'}" data-act="admin-op" data-op="${r.status === 'hidden' ? 'show' : 'hide'}" data-id="${esc(r.id)}">${r.status === 'hidden' ? '公開' : '隱藏'}</button>

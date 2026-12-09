@@ -151,6 +151,8 @@ const LocalDB = {
     if (op === 'clearflag') row.flag_note = null;
     if (op === 'feature') row.featured = true;
     if (op === 'unfeature') row.featured = false;
+    if (op === 'pin') row.pinned = true;
+    if (op === 'unpin') row.pinned = false;
     this.save(rows);
     return true;
   },

@@ -172,6 +172,7 @@ textarea.input{min-height:96px;resize:vertical}
 }
 .entry.featured .avatar{box-shadow:0 0 0 2px #F6D06A,0 0 18px rgba(240,190,60,.65)}
 .entry.featured .rank{background:linear-gradient(180deg,#FFE9A8,#F2C14E);color:#6B4A00;box-shadow:0 1px 4px rgba(214,164,0,.35);font-size:14px}
+.rank.top{font-size:8.5px;font-weight:800;letter-spacing:.04em}
 .crown{width:17px;height:17px;flex:none;animation:crownBob 2.4s ease-in-out infinite;
   filter:drop-shadow(0 1px 2px rgba(170,120,0,.5))}
 .crown path{fill:#F2C14E;stroke:#B8860B;stroke-width:1.1;stroke-linejoin:round}
