@@ -105,6 +105,25 @@ const LocalDB = {
     const row = rows.find(r => r.id === id);
     if (row) { row.flag_note = (note || '要求移除').slice(0, 200); this.save(rows); }
   },
+  async requestRemoval(id, note, photo) {
+    if (!photo) throw new Error('請提供自拍照');
+    const rows = this.all();
+    const row = rows.find(r => r.id === id);
+    if (!row) throw new Error('找不到這則提名。');
+    row.flag_note = (note || '要求移除').slice(0, 200);
+    row.flag_photo = photo;
+    this.save(rows);
+  },
+  async adminRemovalPhoto(id) {
+    const row = this.all().find(r => r.id === id);
+    return row && row.flag_photo ? { photo: row.flag_photo, note: row.flag_note } : null;
+  },
+  async adminPurgeRemoval(id) {
+    const rows = this.all();
+    const row = rows.find(r => r.id === id);
+    if (row) { row.flag_photo = null; this.save(rows); }
+    return true;
+  },
   async adminAuth(pass) { return pass === (LS.get('kb.pass', '') || 'kindness2026'); },
   async adminList() { return this.all().filter(r => r.status !== 'deleted'); },
   async adminUpdate(id, f) {
@@ -178,6 +197,21 @@ const SupaDB = {
   },
   async flag(id, note) {
     await this.rpc('flag_entry', { p_entry: id, p_note: (note || '要求移除').slice(0, 200) });
+  },
+  async requestRemoval(id, note, photo) {
+    if (!photo) throw new Error('請提供自拍照');
+    await this.rpc('request_removal', {
+      p_entry: id, p_note: (note || '要求移除').slice(0, 200), p_photo: photo,
+    });
+  },
+  async adminRemovalPhoto(id, pass) {
+    const rows = await this.rpc('admin_removal_photo', { p_pass: pass, p_entry: id });
+    const r = Array.isArray(rows) ? rows[0] : rows;
+    return r || null;
+  },
+  async adminPurgeRemoval(id, pass) {
+    await this.rpc('admin_purge_removal', { p_pass: pass, p_entry: id });
+    return true;
   },
   async adminAuth(pass) { return await this.rpc('admin_auth', { p_pass: pass }) === true; },
   async adminList(pass) { return (await this.rpc('admin_list', { p_pass: pass })) || []; },

@@ -15,6 +15,7 @@ const state = {
   adminRows: null,
   photo: '',      // 投稿相片 data URL
   editPhoto: undefined,  // 管理員編輯中的相片：undefined=不變、null=移除、字串=新圖
+  flagPhoto: '',         // 下架申請的自拍照 data URL
   flagId: '',
   voted: votedSet(),
   taps: 0,
@@ -181,11 +182,11 @@ function viewSubmit() {
       <p class="tiny muted" style="margin:0 0 14px">寫下一件真實發生過的善事，比任何形容詞都有力。</p>
 
       <label class="field"><span>姓名或稱呼 <em style="color:#D92D20;font-style:normal">*</em></span>
-        <input class="input" id="f-name" maxlength="40" placeholder="例：陳老師、阿晴、圖書館姨姨" autocomplete="off">
+        <input class="input" id="f-name" maxlength="40" placeholder="例：陳老師、阿萍、廁所所長" autocomplete="off">
       </label>
 
       <label class="field"><span>班別或身份 <span class="hint">（可留空）</span></span>
-        <input class="input" id="f-class" maxlength="20" placeholder="例：4B、英文科、校工" autocomplete="off">
+        <input class="input" id="f-class" maxlength="20" placeholder="例：5B、農場主" autocomplete="off">
       </label>
 
       <label class="field"><span>他做過的好事 <em style="color:#D92D20;font-style:normal">*</em></span>
@@ -381,21 +382,89 @@ document.addEventListener('click', async (ev) => {
   }
 
   if (act === 'flag') {
+    state.flagPhoto = '';
     openSheet(`<div class="stack">
       <h3>要求移除</h3>
-      <p class="sheet-sub">簡單說明原因，管理員會盡快處理。</p>
+      <p class="sheet-sub">為核對你是否當事人，必須提供一張自拍照。沒有自拍照的申請不會受理。</p>
       <textarea class="input" id="flag-note" maxlength="200" placeholder="例：我是當事人，不希望相片公開"></textarea>
-      <div class="row" style="margin-top:10px">
+      <div class="photopick" style="margin-top:10px">
+        <div class="prev" id="flag-prev">未選擇</div>
+        <div style="flex:1">
+          <button class="btn ghost" data-act="flag-pick">拍攝或選擇自拍照</button>
+          <input type="file" id="flag-photo" accept="image/*" capture="user" class="hidden">
+          <p class="tiny muted" style="margin:6px 0 0">相片會自動壓縮。</p>
+        </div>
+      </div>
+      <div class="notice ok">自拍照只用作核對身份，<strong>不會公開、不會用於其他用途</strong>，核對完成後由管理員刪除。</div>
+      <div class="row" style="margin-top:4px">
         <button class="btn" data-act="flag-send">送出申請</button>
         <button class="btn ghost" data-act="sheet-close">取消</button>
       </div></div>`);
+    const fp = $('#flag-photo');
+    if (fp) fp.onchange = async () => {
+      const file = fp.files && fp.files[0];
+      if (!file) return;
+      if (!/^image\//.test(file.type)) { toast('請選擇圖片檔'); return; }
+      const prev = $('#flag-prev');
+      prev.textContent = '處理中…';
+      try {
+        state.flagPhoto = await compressImage(file, 560, 0.7);
+        prev.innerHTML = `<img src="${state.flagPhoto}" alt="自拍照">`;
+      } catch { prev.textContent = '失敗'; toast('圖片處理失敗，請重試'); }
+    };
     return;
   }
 
+  if (act === 'flag-pick') { $('#flag-photo').click(); return; }
+
   if (act === 'flag-send') {
     const note = ($('#flag-note').value || '').trim() || '要求移除';
-    try { await DB.flag(state.flagId, note); toast('已送出申請，管理員會盡快處理'); closeSheet(); }
-    catch (e) { toast(e.message || '送出失敗'); }
+    if (!state.flagPhoto) { toast('請先提供自拍照'); return; }
+    try {
+      await DB.requestRemoval(state.flagId, note, state.flagPhoto);
+      toast('已送出申請，管理員會盡快處理');
+      closeSheet();
+    } catch (e) { toast(e.message || '送出失敗'); }
+    return;
+  }
+
+  if (act === 'admin-photo') {
+    const id = t.dataset.id;
+    try {
+      const row = await DB.adminRemovalPhoto(id, state.adminPass);
+      if (!row || !row.photo) { toast('這則沒有自拍照'); return; }
+      openSheet(`<h3>下架申請的自拍照</h3>
+        <p class="sheet-sub">只用作核對身份，核對後請立即刪除。</p>
+        <img src="${esc(row.photo)}" alt="自拍照" style="width:100%;max-height:52vh;object-fit:contain;border-radius:12px;border:1px solid var(--line);background:#F9FAFB">
+        ${row.note ? `<p class="tiny muted" style="margin:10px 0 0">申請說明：${esc(row.note)}</p>` : ''}
+        <p class="tiny muted" style="margin:6px 0 0">送出時間：${esc((row.created_at || '').slice(0, 16).replace('T', ' '))}</p>
+        <div class="row" style="margin-top:12px">
+          <button class="btn danger" data-act="admin-purge-photo" data-id="${esc(id)}">已核對，刪除自拍</button>
+          <button class="btn ghost" data-act="admin-back">返回</button>
+        </div>`);
+    } catch (e) { toast(e.message || '讀取失敗'); }
+    return;
+  }
+
+  if (act === 'admin-reject') {
+    if (!confirm('駁回這則下架申請？自拍照會一併刪除，之後不再顯示「要求移除」。')) return;
+    const id = t.dataset.id;
+    try {
+      try { await DB.adminPurgeRemoval(id, state.adminPass); } catch {}
+      await DB.adminOp('clearflag', id, null, state.adminPass);
+      toast('已駁回，要求移除標記已清除');
+      await openAdmin();
+      await loadBoard();
+    } catch (e) { toast(e.message || '操作失敗'); }
+    return;
+  }
+
+  if (act === 'admin-purge-photo') {
+    try {
+      await DB.adminPurgeRemoval(t.dataset.id, state.adminPass);
+      toast('自拍照已刪除');
+      await openAdmin();
+    } catch (e) { toast(e.message || '刪除失敗'); }
     return;
   }
 
@@ -511,6 +580,8 @@ async function openAdmin() {
         <div class="a-meta entry-votes" data-v="${r.votes}">${r.votes} 票${r.status === 'hidden' ? ' · 已隱藏' : ''}${r.flag_note ? ' · <span style="color:#B54708">要求移除：' + esc(r.flag_note) + '</span>' : ''}</div>
         <div class="a-actions">
           <button class="mini" data-act="admin-edit" data-id="${esc(r.id)}">編輯</button>
+          ${r.flag_note ? `<button class="mini" data-act="admin-photo" data-id="${esc(r.id)}">自拍照</button>
+            <button class="mini" data-act="admin-reject" data-id="${esc(r.id)}">駁回</button>` : ''}
           <button class="mini ${r.status === 'hidden' ? '' : 'on'}" data-act="admin-op" data-op="${r.status === 'hidden' ? 'show' : 'hide'}" data-id="${esc(r.id)}">${r.status === 'hidden' ? '公開' : '隱藏'}</button>
           <button class="mini" data-act="admin-op" data-op="votes" data-id="${esc(r.id)}">票數</button>
           <button class="mini del" data-act="admin-op" data-op="delete" data-id="${esc(r.id)}">刪除</button>

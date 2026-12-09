@@ -196,6 +196,59 @@ begin
   if not found then raise exception '找不到這則提名'; end if;
 end $$;
 
+-- 7. 下架申請（必須附自拍照；自拍照只有管理員讀得到）
+create table if not exists public.removal_requests (
+  id         uuid primary key default gen_random_uuid(),
+  entry_id   uuid not null references public.entries(id) on delete cascade,
+  note       text,
+  photo      text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.removal_requests enable row level security;
+create index if not exists removal_requests_entry_idx
+  on public.removal_requests (entry_id, created_at desc);
+
+create or replace function public.request_removal(p_entry uuid, p_note text, p_photo text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if p_photo is null or length(p_photo) < 100 then
+    raise exception '請提供自拍照';
+  end if;
+  if length(p_photo) > 900000 then
+    raise exception '相片過大';
+  end if;
+  if not exists (select 1 from entries where id = p_entry) then
+    raise exception '找不到這則提名';
+  end if;
+
+  insert into removal_requests (entry_id, note, photo)
+  values (p_entry, left(coalesce(btrim(p_note), ''), 200), p_photo);
+
+  update entries
+     set flag_note = left(coalesce(nullif(btrim(p_note), ''), '要求移除'), 200)
+   where id = p_entry;
+end $$;
+
+create or replace function public.admin_removal_photo(p_pass text, p_entry uuid)
+returns table (id uuid, created_at timestamptz, note text, photo text)
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public._is_admin(p_pass) then raise exception '管理密碼不正確'; end if;
+  return query
+    select r.id, r.created_at, r.note, r.photo
+      from removal_requests r
+     where r.entry_id = p_entry
+     order by r.created_at desc
+     limit 1;
+end $$;
+
+create or replace function public.admin_purge_removal(p_pass text, p_entry uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public._is_admin(p_pass) then raise exception '管理密碼不正確'; end if;
+  delete from removal_requests where entry_id = p_entry;
+end $$;
+
 -- ---------- 權限 ----------
 revoke all on function public._is_admin(text) from anon, authenticated;
 grant execute on function public.board_list() to anon, authenticated;
@@ -206,5 +259,8 @@ grant execute on function public.admin_auth(text) to anon, authenticated;
 grant execute on function public.admin_list(text) to anon, authenticated;
 grant execute on function public.admin_op(text,text,uuid,text) to anon, authenticated;
 grant execute on function public.admin_update(text,uuid,text,text,text,text,boolean) to anon, authenticated;
+grant execute on function public.request_removal(uuid,text,text) to anon, authenticated;
+grant execute on function public.admin_removal_photo(text,uuid) to anon, authenticated;
+grant execute on function public.admin_purge_removal(text,uuid) to anon, authenticated;
 
 -- 完成。管理密碼即上面 <ADMIN_PASSWORD> 所填的值。
