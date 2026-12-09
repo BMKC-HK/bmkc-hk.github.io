@@ -146,12 +146,16 @@ function viewRank() {
       <div style="margin-top:16px"><button class="btn" data-go="submit">立即投稿</button></div></div>`;
   }
   const total = rows.reduce((a, r) => a + (r.votes || 0), 0);
-  const cards = rows.map((r, i) => {
-    const g = i === 0 ? 'g1' : i === 1 ? 'g2' : i === 2 ? 'g3' : '';
+  const featured = rows.filter(r => r.featured);
+  const rest = rows.filter(r => !r.featured);
+  const ordered = [...featured, ...rest];
+  const cards = ordered.map((r, i) => {
+    const pos = rows.indexOf(r);                       // 真實票數排名（0 基）
+    const g = pos === 0 ? 'g1' : pos === 1 ? 'g2' : pos === 2 ? 'g3' : '';
     const voted = state.voted.has(r.id);
     const feat = !!r.featured;
-    return `<article class="card entry ${feat ? 'featured' : ''} ${i < 3 ? 'is-top' : ''}" data-id="${esc(r.id)}">
-      <div class="rank ${g}">${i + 1}</div>
+    return `<article class="card entry ${feat ? 'featured' : ''} ${pos < 3 ? 'is-top' : ''}" data-id="${esc(r.id)}">
+      <div class="rank ${g}">${feat ? '★' : pos + 1}</div>
       <img class="avatar" src="${esc(avatarFor(r))}" alt="${esc(r.name)}" loading="lazy">
       <div class="body">
         <div class="who">${feat ? '<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5l4.2 4L12 4.5l4.8 7L21 7.5l-1.9 10.8H4.9L3 7.5z"/></svg>' : ''}${esc(r.name)}${feat ? '<span class="host-badge">主角</span>' : ''}${r.class_label ? `<span class="cls">${esc(r.class_label)}</span>` : ''}
