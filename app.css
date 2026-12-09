@@ -144,6 +144,45 @@ textarea.input{min-height:96px;resize:vertical}
 .empty{text-align:center;padding:48px 20px;color:var(--muted)}
 .empty .big{font-size:34px;margin-bottom:8px}
 
+/* ---------- featured（主角） ---------- */
+@property --gold-angle { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+
+.entry.featured{
+  border:2px solid transparent;
+  background:linear-gradient(#fff,#fff) padding-box,
+             conic-gradient(from var(--gold-angle),#F6D06A,#FFF8DC,#DFA500,#B8860B,#F6D06A) border-box;
+  background-clip:padding-box,border-box;
+  animation:goldSpin 5s linear infinite, goldGlow 2.8s ease-in-out infinite;
+  overflow:hidden;
+}
+@keyframes goldSpin{ to{ --gold-angle:360deg; } }
+@keyframes goldGlow{
+  0%,100%{ box-shadow:0 6px 22px -12px rgba(216,160,0,.55), 0 0 0 1px rgba(246,208,106,.45); }
+  50%{ box-shadow:0 10px 34px -8px rgba(216,160,0,.95), 0 0 0 2px rgba(255,214,102,.75); }
+}
+.entry.featured::after{
+  content:'';position:absolute;top:-30%;bottom:-30%;left:-60%;width:60%;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.85),transparent);
+  transform:skewX(-18deg);animation:shineSweep 3.8s ease-in-out infinite;pointer-events:none;
+}
+@keyframes shineSweep{
+  0%{left:-60%}
+  55%{left:120%}
+  100%{left:120%}
+}
+.entry.featured .avatar{box-shadow:0 0 0 2px #F6D06A,0 0 16px rgba(240,190,60,.55)}
+.entry.featured .rank{background:linear-gradient(180deg,#FFE9A8,#F2C14E);color:#6B4A00}
+.crown{font-size:15px;line-height:1;filter:drop-shadow(0 1px 2px rgba(170,120,0,.45));animation:crownBob 2.4s ease-in-out infinite}
+@keyframes crownBob{0%,100%{transform:translateY(0) rotate(-7deg)}50%{transform:translateY(-2px) rotate(7deg)}}
+.host-badge{
+  font-size:9.5px;font-weight:800;letter-spacing:.1em;color:#6B4A00;
+  background:linear-gradient(180deg,#FFE9A8,#F6C64E);border:1px solid #E4B23A;
+  border-radius:999px;padding:1px 7px 0;
+}
+@media (prefers-reduced-motion: reduce){
+  .entry.featured,.entry.featured::after,.crown{animation:none}
+}
+
 /* ---------- tabbar ---------- */
 .tabbar{
   position:fixed;left:0;right:0;bottom:0;z-index:40;

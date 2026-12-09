@@ -149,6 +149,8 @@ const LocalDB = {
     if (op === 'delete') row.status = 'deleted';
     if (op === 'votes') row.votes = Math.max(0, parseInt(value, 10) || 0);
     if (op === 'clearflag') row.flag_note = null;
+    if (op === 'feature') row.featured = true;
+    if (op === 'unfeature') row.featured = false;
     this.save(rows);
     return true;
   },

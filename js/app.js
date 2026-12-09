@@ -149,11 +149,12 @@ function viewRank() {
   const cards = rows.map((r, i) => {
     const g = i === 0 ? 'g1' : i === 1 ? 'g2' : i === 2 ? 'g3' : '';
     const voted = state.voted.has(r.id);
-    return `<article class="card entry ${i < 3 ? 'is-top' : ''}" data-id="${esc(r.id)}">
+    const feat = !!r.featured;
+    return `<article class="card entry ${feat ? 'featured' : ''} ${i < 3 ? 'is-top' : ''}" data-id="${esc(r.id)}">
       <div class="rank ${g}">${i + 1}</div>
       <img class="avatar" src="${esc(avatarFor(r))}" alt="${esc(r.name)}" loading="lazy">
       <div class="body">
-        <div class="who">${esc(r.name)}${r.class_label ? `<span class="cls">${esc(r.class_label)}</span>` : ''}
+        <div class="who">${feat ? '<span class="crown">👑</span>' : ''}${esc(r.name)}${feat ? '<span class="host-badge">主角</span>' : ''}${r.class_label ? `<span class="cls">${esc(r.class_label)}</span>` : ''}
           <button class="kebab" data-act="menu" aria-label="更多">⋯</button></div>
         <div class="story" data-story>${esc(r.story)}</div>
       </div>
@@ -580,6 +581,7 @@ async function openAdmin() {
         <div class="a-meta entry-votes" data-v="${r.votes}">${r.votes} 票${r.status === 'hidden' ? ' · 已隱藏' : ''}${r.flag_note ? ' · <span style="color:#B54708">要求移除：' + esc(r.flag_note) + '</span>' : ''}</div>
         <div class="a-actions">
           <button class="mini" data-act="admin-edit" data-id="${esc(r.id)}">編輯</button>
+          <button class="mini ${r.featured ? 'on' : ''}" data-act="admin-op" data-op="${r.featured ? 'unfeature' : 'feature'}" data-id="${esc(r.id)}">${r.featured ? '取消主角' : '主角'}</button>
           ${r.flag_note ? `${r.has_selfie ? `<button class="mini" data-act="admin-photo" data-id="${esc(r.id)}">自拍照</button>` : ''}
             <button class="mini" data-act="admin-reject" data-id="${esc(r.id)}">駁回</button>` : ''}
           <button class="mini ${r.status === 'hidden' ? '' : 'on'}" data-act="admin-op" data-op="${r.status === 'hidden' ? 'show' : 'hide'}" data-id="${esc(r.id)}">${r.status === 'hidden' ? '公開' : '隱藏'}</button>
