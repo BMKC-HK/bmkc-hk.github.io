@@ -14,6 +14,8 @@ const state = {
   adminPass: '',
   adminRows: null,
   photo: '',      // 投稿相片 data URL
+  editPhoto: undefined,  // 管理員編輯中的相片：undefined=不變、null=移除、字串=新圖
+  flagId: '',
   voted: votedSet(),
   taps: 0,
 };
@@ -64,6 +66,48 @@ async function compressImage(file, max = 640, quality = 0.72) {
 }
 
 const avatarFor = (e) => e.photo || avatarDataURL(e.name || '?');
+
+/* ---------------- 免責聲明 ---------------- */
+const NOTICE_VERSION = 'v1';
+const NOTICE_BODY = `
+<p>本頁面由學生自發設立，並非任何學校、機構或官方單位的正式頁面，亦不代表其立場。</p>
+<ol>
+  <li><strong>內容由使用者自行發布。</strong>榜單上的提名、文字及相片，全部由使用者自行上載。網站管理員及網站創建者不參與製作、不事先審查，亦不對內容的真實性、準確性、完整性或合法性作出任何保證。</li>
+  <li><strong>責任由發布者承擔。</strong>因發布內容而引起的一切法律責任、糾紛或損害，一概由發布者自負，與網站管理員及網站創建者無關。</li>
+  <li><strong>發布者保證：</strong>內容真實且未經篡改；已取得當事人同意公開其姓名及相片；內容不含誹謗、侮辱、歧視、色情、恐嚇、侵犯私隱、欺詐或其他違法成分。</li>
+  <li><strong>管理員的權利。</strong>管理員有權在不作事先通知的情況下，修改、隱藏或刪除任何內容，並可拒絕或限制任何人士使用本頁面。</li>
+  <li><strong>權利受損的處理。</strong>任何人士如認為內容侵犯其權利，可透過頁面上的「要求移除」功能提出，管理員會盡快處理。</li>
+  <li><strong>不提供保證。</strong>本頁面按「現狀」提供，不保證服務不中斷、資料不遺失或完全無誤。</li>
+</ol>
+<p>如不同意上述任何一項，請立即離開本網站並停止使用一切功能。<strong>繼續使用即表示你已完整閱讀、理解並同意以上全部條款。</strong></p>`;
+
+function showNotice(force) {
+  if (!force && LS.get('kb.notice', '') === NOTICE_VERSION) return;
+  document.body.style.overflow = 'hidden';
+  const g = document.createElement('div');
+  g.className = 'gate';
+  g.id = 'gate';
+  g.innerHTML = `<div class="box" role="dialog" aria-modal="true" aria-labelledby="nt-title">
+      <h2 id="nt-title">免責聲明</h2>
+      <div class="body">${NOTICE_BODY}</div>
+      <div class="foot"><button class="btn block" id="nt-ok" disabled>請先閱讀（3 秒）</button></div>
+    </div>`;
+  document.body.appendChild(g);
+  let left = 3;
+  const btn = g.querySelector('#nt-ok');
+  const timer = setInterval(() => {
+    left -= 1;
+    if (left > 0) { btn.textContent = `請先閱讀（${left} 秒）`; return; }
+    clearInterval(timer);
+    btn.disabled = false;
+    btn.textContent = '我已閱讀並同意';
+    btn.onclick = () => {
+      LS.set('kb.notice', NOTICE_VERSION);
+      g.remove();
+      document.body.style.overflow = '';
+    };
+  }, 1000);
+}
 
 /* ---------------- 資料 ---------------- */
 async function loadBoard() {
@@ -188,6 +232,14 @@ function viewMe() {
       <div style="font-weight:700;margin-bottom:6px">想自己的資料下架？</div>
       <p class="tiny muted" style="margin:0 0 10px">如榜上有你的姓名或相片而你不同意，請在該卡片按「⋯」→「要求移除」，管理員會盡快處理。亦可直接請老師或同學代為通知。</p>
       <div class="tiny muted">本榜只記錄善事，不接受貶損、嘲笑或人身攻擊的內容。</div>
+    </div>
+
+    <div class="card pad">
+      <div class="between">
+        <div><div style="font-weight:700">免責聲明</div>
+          <div class="tiny muted">內容由發布者自負，與管理員及創建者無關</div></div>
+        <button class="btn ghost" data-act="notice">查看</button>
+      </div>
     </div>
 
     <div class="card pad">
@@ -360,6 +412,35 @@ document.addEventListener('click', async (ev) => {
     return;
   }
 
+  if (act === 'notice') { showNotice(true); return; }
+
+  if (act === 'admin-edit') { openEdit(t.dataset.id); return; }
+  if (act === 'admin-back') { closeSheet(); openAdmin(); return; }
+  if (act === 'e-pick') { $('#e-file').click(); return; }
+  if (act === 'e-clear') {
+    state.editPhoto = null;
+    $('#e-prev').textContent = '無相片';
+    return;
+  }
+  if (act === 'admin-save') {
+    const name = $('#e-name').value.trim();
+    const cls = $('#e-class').value.trim();
+    const story = $('#e-story').value.trim();
+    if (!name) { toast('名稱不可留空'); $('#e-name').focus(); return; }
+    if (story.length < 4) { toast('內容太短'); $('#e-story').focus(); return; }
+    t.disabled = true; t.textContent = '儲存中…';
+    try {
+      await DB.adminUpdate(t.dataset.id, { name, class_label: cls, story, photo: state.editPhoto }, state.adminPass);
+      toast('已儲存，所有訪客即時看到');
+      await openAdmin();
+      await loadBoard();
+    } catch (e) {
+      toast(e.message || '儲存失敗');
+      t.disabled = false; t.textContent = '儲存';
+    }
+    return;
+  }
+
   if (act === 'admin-out') { state.adminPass = ''; closeSheet(); toast('已登出管理'); return; }
 
   if (act === 'admin-op') {
@@ -421,17 +502,19 @@ async function openAdmin() {
   catch (e) { toast(e.message || '讀取失敗'); return; }
 
   rows.sort((a, b) => (b.flag_note ? 1 : 0) - (a.flag_note ? 1 : 0) || b.votes - a.votes);
+  state.adminRows = rows;
   const flags = rows.filter(r => r.flag_note).length;
   const list = rows.map(r => `<div class="arow">
       ${r.photo ? `<img src="${esc(r.photo)}" alt="">` : `<div class="ph" style="background:${r.status === 'hidden' ? '#98A2B3' : '#0E9F6E'}">${esc((r.name || '?').charAt(0))}</div>`}
       <div class="a-main">
         <div class="a-name">${esc(r.name)}${r.class_label ? ` <span class="tiny muted">${esc(r.class_label)}</span>` : ''}</div>
         <div class="a-meta entry-votes" data-v="${r.votes}">${r.votes} 票${r.status === 'hidden' ? ' · 已隱藏' : ''}${r.flag_note ? ' · <span style="color:#B54708">要求移除：' + esc(r.flag_note) + '</span>' : ''}</div>
-      </div>
-      <div>
-        <button class="mini ${r.status === 'hidden' ? '' : 'on'}" data-act="admin-op" data-op="${r.status === 'hidden' ? 'show' : 'hide'}" data-id="${esc(r.id)}">${r.status === 'hidden' ? '公開' : '隱藏'}</button>
-        <button class="mini" data-act="admin-op" data-op="votes" data-id="${esc(r.id)}">票數</button>
-        <button class="mini del" data-act="admin-op" data-op="delete" data-id="${esc(r.id)}">刪除</button>
+        <div class="a-actions">
+          <button class="mini" data-act="admin-edit" data-id="${esc(r.id)}">編輯</button>
+          <button class="mini ${r.status === 'hidden' ? '' : 'on'}" data-act="admin-op" data-op="${r.status === 'hidden' ? 'show' : 'hide'}" data-id="${esc(r.id)}">${r.status === 'hidden' ? '公開' : '隱藏'}</button>
+          <button class="mini" data-act="admin-op" data-op="votes" data-id="${esc(r.id)}">票數</button>
+          <button class="mini del" data-act="admin-op" data-op="delete" data-id="${esc(r.id)}">刪除</button>
+        </div>
       </div>
     </div>`).join('');
 
@@ -445,6 +528,49 @@ async function openAdmin() {
       <button class="btn ghost" data-act="admin-export">匯出 JSON</button>
       <button class="btn ghost" data-act="sheet-close">關閉</button>
     </div>`);
+}
+
+function openEdit(id) {
+  const r = (state.adminRows || []).find(x => x.id === id);
+  if (!r) { toast('找不到資料'); return; }
+  state.editPhoto = undefined;
+  const cur = r.photo || '';
+  openSheet(`<h3>修改內容</h3>
+    <p class="sheet-sub">修改後即時對所有訪客生效。</p>
+    <label class="field"><span>姓名或稱呼</span>
+      <input class="input" id="e-name" maxlength="40" value="${esc(r.name)}"></label>
+    <label class="field"><span>班別或身份</span>
+      <input class="input" id="e-class" maxlength="20" value="${esc(r.class_label || '')}"></label>
+    <label class="field"><span>內容</span>
+      <textarea class="input" id="e-story" maxlength="600">${esc(r.story)}</textarea></label>
+    <div class="field">
+      <span style="display:block;font-size:12.5px;font-weight:700;color:#344054;margin-bottom:5px">相片</span>
+      <div class="photopick">
+        <div class="prev" id="e-prev">${cur ? `<img src="${esc(cur)}" alt="">` : '無相片'}</div>
+        <div style="flex:1">
+          <button class="btn ghost" data-act="e-pick">更換相片</button>
+          <button class="btn ghost" data-act="e-clear" style="margin-left:6px">移除</button>
+        </div>
+      </div>
+      <input type="file" id="e-file" accept="image/*" class="hidden">
+    </div>
+    <div class="row" style="margin-top:14px">
+      <button class="btn" data-act="admin-save" data-id="${esc(r.id)}">儲存</button>
+      <button class="btn ghost" data-act="admin-back">返回</button>
+    </div>`);
+
+  const f = $('#e-file');
+  if (f) f.onchange = async () => {
+    const file = f.files && f.files[0];
+    if (!file) return;
+    if (!/^image\//.test(file.type)) { toast('請選擇圖片檔'); return; }
+    const prev = $('#e-prev');
+    prev.textContent = '處理中…';
+    try {
+      state.editPhoto = await compressImage(file);
+      prev.innerHTML = `<img src="${state.editPhoto}" alt="">`;
+    } catch { prev.textContent = '失敗'; toast('圖片處理失敗，請換一張'); }
+  };
 }
 
 /* 卡片選單：記住要移除的 id */
@@ -462,6 +588,7 @@ $('#logo').addEventListener('click', () => {
 
 /* ---------------- 啟動 ---------------- */
 (async function boot() {
+  showNotice(false);
   if (DB.mode === 'supabase') await loadBoard();
   else { state.entries = await DB.board(); render(); }
 

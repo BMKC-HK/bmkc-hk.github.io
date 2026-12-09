@@ -107,6 +107,17 @@ const LocalDB = {
   },
   async adminAuth(pass) { return pass === (LS.get('kb.pass', '') || 'kindness2026'); },
   async adminList() { return this.all().filter(r => r.status !== 'deleted'); },
+  async adminUpdate(id, f) {
+    const rows = this.all();
+    const row = rows.find(r => r.id === id);
+    if (!row) throw new Error('找不到資料。');
+    if (f.name != null) row.name = String(f.name).slice(0, 40);
+    if (f.class_label != null) row.class_label = String(f.class_label).slice(0, 20);
+    if (f.story != null) row.story = String(f.story).slice(0, 600);
+    if (f.photo !== undefined) row.photo = f.photo || null;
+    this.save(rows);
+    return true;
+  },
   async adminOp(op, id, value) {
     const rows = this.all();
     const row = rows.find(r => r.id === id);
@@ -170,6 +181,17 @@ const SupaDB = {
   },
   async adminAuth(pass) { return await this.rpc('admin_auth', { p_pass: pass }) === true; },
   async adminList(pass) { return (await this.rpc('admin_list', { p_pass: pass })) || []; },
+  async adminUpdate(id, f, pass) {
+    await this.rpc('admin_update', {
+      p_pass: pass, p_id: id,
+      p_name: f.name == null ? null : String(f.name).slice(0, 40),
+      p_class: f.class_label == null ? null : String(f.class_label).slice(0, 20),
+      p_story: f.story == null ? null : String(f.story).slice(0, 600),
+      p_photo: f.photo === undefined ? null : f.photo,
+      p_clear_photo: f.photo === null,
+    });
+    return true;
+  },
   async adminOp(op, id, value, pass) {
     await this.rpc('admin_op', { p_pass: pass, p_op: op, p_id: id, p_value: value == null ? null : String(value) });
     return true;
@@ -178,4 +200,5 @@ const SupaDB = {
   async resetDemo() { throw new Error('線上模式不支援重設示範資料。'); },
 };
 
-const DB = CONFIG.url && CONFIG.anon ? SupaDB : LocalDB;
+const FORCE_LOCAL = typeof location !== 'undefined' && /[?&]local=1/.test(location.search);
+const DB = (!FORCE_LOCAL && CONFIG.url && CONFIG.anon) ? SupaDB : LocalDB;

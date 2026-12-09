@@ -165,6 +165,37 @@ begin
   end if;
 end $$;
 
+-- 6. 管理員修改內容與圖片
+create or replace function public.admin_update(
+  p_pass text, p_id uuid, p_name text, p_class text, p_story text,
+  p_photo text, p_clear_photo boolean)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if not public._is_admin(p_pass) then raise exception '管理密碼不正確'; end if;
+  if p_name is not null and char_length(btrim(p_name)) = 0 then
+    raise exception '名稱不可留空';
+  end if;
+  if p_story is not null and char_length(btrim(p_story)) < 4 then
+    raise exception '內容太短';
+  end if;
+  if p_photo is not null and length(p_photo) > 900000 then
+    raise exception '相片過大';
+  end if;
+
+  update entries e set
+    name        = coalesce(nullif(btrim(p_name), ''), e.name),
+    class_label = coalesce(nullif(btrim(p_class), ''), e.class_label),
+    story       = coalesce(nullif(btrim(p_story), ''), e.story),
+    photo       = case
+                    when p_clear_photo then null
+                    when p_photo is not null then p_photo
+                    else e.photo
+                  end
+  where e.id = p_id;
+
+  if not found then raise exception '找不到這則提名'; end if;
+end $$;
+
 -- ---------- 權限 ----------
 revoke all on function public._is_admin(text) from anon, authenticated;
 grant execute on function public.board_list() to anon, authenticated;
@@ -174,5 +205,6 @@ grant execute on function public.flag_entry(uuid,text) to anon, authenticated;
 grant execute on function public.admin_auth(text) to anon, authenticated;
 grant execute on function public.admin_list(text) to anon, authenticated;
 grant execute on function public.admin_op(text,text,uuid,text) to anon, authenticated;
+grant execute on function public.admin_update(text,uuid,text,text,text,text,boolean) to anon, authenticated;
 
 -- 完成。管理密碼即上面 <ADMIN_PASSWORD> 所填的值。
