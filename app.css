@@ -207,13 +207,13 @@ textarea.input{min-height:96px;resize:vertical}
 .splash-card .rank{display:none!important}
 .splash-card .body{flex:0 0 auto!important}
 .splash-card .avatar{
-  width:min(52vw,320px);height:min(52vw,320px);border-radius:26px;object-fit:cover;
+  width:min(62vw,340px);height:min(62vw,340px);border-radius:26px;object-fit:cover;
   transform:translateZ(64px);box-shadow:0 26px 50px rgba(0,0,0,.35)!important;
 }
 .splash-card .body{width:100%;text-align:center;transform:translateZ(34px)}
 .splash-card .who{justify-content:center;font-size:21px;line-height:1.35}
 .splash-card .kebab{display:none!important}
-.splash-card .story{font-size:15px;text-align:center;-webkit-line-clamp:5;margin-top:10px}
+.splash-card .story{font-size:15.5px;text-align:center;-webkit-line-clamp:5;margin-top:10px}
 .splash-card .votebox{flex-direction:row;align-items:center;gap:9px;transform:translateZ(46px)}
 .splash-card .vbtn{min-width:104px;padding:12px;font-size:15px}
 .splash-card .votebox{margin-top:6px}
