@@ -156,7 +156,7 @@ function viewRank() {
     const g = pos === 0 ? 'g1' : pos === 1 ? 'g2' : pos === 2 ? 'g3' : '';
     const voted = state.voted.has(r.id);
     const feat = !!r.featured;
-    return `<article class="card entry ${feat ? 'featured' : ''} ${pos < 3 ? 'is-top' : ''}" data-id="${esc(r.id)}"${r.popup ? ' data-popup="1"' : ''}>
+    return `<article class="card entry ${feat ? 'featured' : ''} ${pos < 3 ? 'is-top' : ''}" data-id="${esc(r.id)}"${r.popup ? ' data-popup="1"' : ''}${r.splash ? ' data-splash="1"' : ''}>
       <div class="rank ${g} ${r.pinned ? 'top' : ''}">${r.pinned ? 'TOP' : feat ? '★' : pos + 1}</div>
       <img class="avatar" src="${esc(avatarFor(r))}" alt="${esc(r.name)}" loading="lazy">
       <div class="body">
@@ -291,11 +291,13 @@ let spotRunning = false;
 function maybeSpotlight() {
   if (state.spotlightDone || spotRunning) return;
   if (document.getElementById('gate')) return;          // 免責聲明未關，稍後再播
-  const card = document.querySelector('.entry[data-popup="1"]');
+  const splashCard = document.querySelector('.entry[data-splash="1"]');
+  const popupCard = document.querySelector('.entry[data-popup="1"]');
+  const card = splashCard || popupCard;
   if (!card) return;
   state.spotlightDone = true;
   if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  runSpotlight(card);
+  if (splashCard) runSplash(splashCard); else runSpotlight(popupCard);
 }
 
 function runSpotlight(card) {
@@ -322,43 +324,7 @@ function runSpotlight(card) {
     clone.remove();
     card.style.visibility = '';
     if (!document.getElementById('gate')) document.body.style.overflow = '';
-
-    // 1) 落位重擊：先壓落再彈起
-    card.animate([
-      { transform: 'scale(1)', offset: 0 },
-      { transform: 'scale(1.09)', offset: 0.16 },
-      { transform: 'scale(0.992)', offset: 0.58 },
-      { transform: 'scale(1)', offset: 1 },
-    ], { duration: 560, easing: 'cubic-bezier(.22,.9,.24,1)' });
-
-    // 2) 金色衝擊環向外擴散
-    const lr = card.getBoundingClientRect();
-    const ring = document.createElement('div');
-    ring.className = 'land-ripple';
-    Object.assign(ring.style, {
-      position: 'fixed', left: (lr.left - 8) + 'px', top: (lr.top - 8) + 'px',
-      width: (lr.width + 16) + 'px', height: (lr.height + 16) + 'px', pointerEvents: 'none',
-    });
-    document.body.appendChild(ring);
-    ring.animate([{ transform: 'scale(.97)', opacity: .7 }, { transform: 'scale(1.2)', opacity: 0 }],
-      { duration: 560, easing: 'cubic-bezier(.2,.7,.3,1)' }).finished.then(() => ring.remove());
-
-    // 3) 其他卡片像波一樣被震開，越遠越遲、越細
-    const list = [...document.querySelectorAll('#list .entry')];
-    const idx = list.indexOf(card);
-    list.forEach((c, i) => {
-      if (c === card) return;
-      const d = Math.abs(i - idx);
-      const amp = d === 1 ? 14 : d === 2 ? 10 : d === 3 ? 6.5 : 3.5;
-      const delay = Math.min(d * 55, 330);
-      c.animate([
-        { transform: 'translateY(0)', offset: 0 },
-        { transform: `translateY(${amp}px)`, offset: 0.28 },
-        { transform: `translateY(${-amp * 0.28}px)`, offset: 0.64 },
-        { transform: 'translateY(0)', offset: 1 },
-      ], { duration: 460 + d * 35, delay, easing: 'cubic-bezier(.25,.85,.3,1)' });
-    });
-
+    landingFx(card);
     spotRunning = false;
   };
 
@@ -709,6 +675,7 @@ async function openAdmin() {
           <button class="mini ${r.featured ? 'on' : ''}" data-act="admin-op" data-op="${r.featured ? 'unfeature' : 'feature'}" data-id="${esc(r.id)}">${r.featured ? '取消主角' : '主角'}</button>
           <button class="mini ${r.pinned ? 'on' : ''}" data-act="admin-op" data-op="${r.pinned ? 'unpin' : 'pin'}" data-id="${esc(r.id)}">${r.pinned ? '取消置頂' : '置頂'}</button>
           <button class="mini ${r.popup ? 'on' : ''}" data-act="admin-op" data-op="${r.popup ? 'unpopup' : 'popup'}" data-id="${esc(r.id)}">${r.popup ? '取消彈出' : '彈出'}</button>
+          <button class="mini ${r.splash ? 'on' : ''}" data-act="admin-op" data-op="${r.splash ? 'unsplash' : 'splash'}" data-id="${esc(r.id)}">${r.splash ? '取消全屏' : '全屏立體'}</button>
           ${r.flag_note ? `${r.has_selfie ? `<button class="mini" data-act="admin-photo" data-id="${esc(r.id)}">自拍照</button>` : ''}
             <button class="mini" data-act="admin-reject" data-id="${esc(r.id)}">駁回</button>` : ''}
           <button class="mini ${r.status === 'hidden' ? '' : 'on'}" data-act="admin-op" data-op="${r.status === 'hidden' ? 'show' : 'hide'}" data-id="${esc(r.id)}">${r.status === 'hidden' ? '公開' : '隱藏'}</button>
@@ -778,6 +745,97 @@ document.addEventListener('click', (ev) => {
   const c = ev.target.closest('.entry');
   if (c && c.dataset.id) state.flagId = c.dataset.id;
 }, true);
+
+/* ---------------- 落位衝擊（共用） ---------------- */
+function landingFx(card) {
+  card.animate([
+    { transform: 'scale(1)', offset: 0 },
+    { transform: 'scale(1.09)', offset: 0.16 },
+    { transform: 'scale(0.992)', offset: 0.58 },
+    { transform: 'scale(1)', offset: 1 },
+  ], { duration: 560, easing: 'cubic-bezier(.22,.9,.24,1)' });
+
+  const lr = card.getBoundingClientRect();
+  const ring = document.createElement('div');
+  ring.className = 'land-ripple';
+  Object.assign(ring.style, {
+    position: 'fixed', left: (lr.left - 8) + 'px', top: (lr.top - 8) + 'px',
+    width: (lr.width + 16) + 'px', height: (lr.height + 16) + 'px', pointerEvents: 'none',
+  });
+  document.body.appendChild(ring);
+  ring.animate([{ transform: 'scale(.97)', opacity: .7 }, { transform: 'scale(1.2)', opacity: 0 }],
+    { duration: 560, easing: 'cubic-bezier(.2,.7,.3,1)' }).finished.then(() => ring.remove());
+
+  const list = [...document.querySelectorAll('#list .entry')];
+  const idx = list.indexOf(card);
+  list.forEach((c, i) => {
+    if (c === card) return;
+    const d = Math.abs(i - idx);
+    const amp = d === 1 ? 14 : d === 2 ? 10 : d === 3 ? 6.5 : 3.5;
+    const delay = Math.min(d * 55, 330);
+    c.animate([
+      { transform: 'translateY(0)', offset: 0 },
+      { transform: 'translateY(' + amp + 'px)', offset: 0.28 },
+      { transform: 'translateY(' + (-amp * 0.28) + 'px)', offset: 0.64 },
+      { transform: 'translateY(0)', offset: 1 },
+    ], { duration: 460 + d * 35, delay, easing: 'cubic-bezier(.25,.85,.3,1)' });
+  });
+}
+
+/* ---------------- 全屏立體開場 ---------------- */
+function runSplash(card) {
+  spotRunning = true;
+  const r = card.getBoundingClientRect();
+  const clone = card.cloneNode(true);
+  clone.classList.add('splash-card');
+  clone.removeAttribute('data-splash');
+  clone.removeAttribute('data-popup');
+  Object.assign(clone.style, {
+    position: 'fixed', left: r.left + 'px', top: r.top + 'px',
+    width: r.width + 'px', height: r.height + 'px', margin: '0',
+    zIndex: '96', pointerEvents: 'none', transformOrigin: '50% 50%',
+  });
+  const veil = document.createElement('div');
+  veil.className = 'splash-veil';
+  document.body.append(veil, clone);
+  card.style.visibility = 'hidden';
+  document.body.style.overflow = 'hidden';
+
+  const scale = Math.min((window.innerWidth * 0.94) / r.width, (window.innerHeight * 0.86) / r.height);
+  const dx = window.innerWidth / 2 - (r.left + r.width / 2);
+  const dy = window.innerHeight * 0.45 - (r.top + r.height / 2);
+  const big = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + scale + ')';
+
+  veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 340, easing: 'ease-out', fill: 'forwards' });
+
+  const finish = () => {
+    clone.remove();
+    veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-in', fill: 'forwards' })
+      .finished.then(() => veil.remove());
+    card.style.visibility = '';
+    if (!document.getElementById('gate')) document.body.style.overflow = '';
+    landingFx(card);
+    spotRunning = false;
+  };
+
+  clone.animate([
+    { transform: 'translate3d(0,0,0) scale(1) perspective(1500px) rotateX(0deg) rotateY(0deg)' },
+    { transform: big + ' perspective(1500px) rotateX(34deg) rotateY(-38deg)' },
+  ], { duration: 640, easing: 'cubic-bezier(.2,.9,.2,1)', fill: 'forwards' }).finished
+    .then(() => clone.animate([
+      { transform: big + ' perspective(1500px) rotateX(34deg) rotateY(-38deg)' },
+      { transform: big + ' perspective(1500px) rotateX(0deg) rotateY(0deg)', offset: 0.42 },
+      { transform: big + ' perspective(1500px) rotateX(-7deg) rotateY(9deg)', offset: 0.7 },
+      { transform: big + ' perspective(1500px) rotateX(0deg) rotateY(0deg)' },
+    ], { duration: 1600, easing: 'cubic-bezier(.32,.72,.24,1)', fill: 'forwards' }).finished)
+    .then(() => new Promise(res => setTimeout(res, 420)))
+    .then(() => clone.animate([
+      { transform: big + ' perspective(1500px) rotateX(0deg) rotateY(0deg)' },
+      { transform: 'translate3d(0,0,0) scale(1) perspective(1500px) rotateX(0deg) rotateY(0deg)' },
+    ], { duration: 680, easing: 'cubic-bezier(.3,.86,.3,1)', fill: 'forwards' }).finished)
+    .then(finish)
+    .catch(finish);
+}
 
 /* ---------------- 隱藏的管理入口 ---------------- */
 $('#logo').addEventListener('click', () => {

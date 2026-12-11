@@ -187,6 +187,22 @@ textarea.input{min-height:96px;resize:vertical}
 }
 
 .land-ripple{border:2px solid rgba(240,190,60,.9);border-radius:18px;z-index:94;box-shadow:0 0 18px rgba(240,190,60,.45)}
+.splash-veil{
+  position:fixed;inset:0;z-index:95;pointer-events:none;
+  background:radial-gradient(circle at 50% 44%,rgba(14,20,30,.55) 0%,rgba(6,10,16,.9) 70%);
+  -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
+}
+.splash-card{
+  transform-style:preserve-3d!important;overflow:visible!important;
+  animation:none!important;border-radius:18px!important;
+  box-shadow:0 50px 120px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.09);
+}
+.splash-card::after{animation:none!important}
+.splash-card .rank{transform:translateZ(58px)}
+.splash-card .avatar{transform:translateZ(52px);box-shadow:0 24px 44px rgba(0,0,0,.38)!important}
+.splash-card .who{transform:translateZ(30px)}
+.splash-card .story{transform:translateZ(18px)}
+.splash-card .vbtn{transform:translateZ(38px);box-shadow:0 12px 24px rgba(14,159,110,.35)}
 .spot-clone{
   will-change:transform,box-shadow;border-radius:var(--radius)!important;backface-visibility:visible;
   animation:none!important;          /* 飛行期間停用金邊動畫，確保 60fps */

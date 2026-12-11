@@ -155,6 +155,8 @@ const LocalDB = {
     if (op === 'unpin') row.pinned = false;
     if (op === 'popup') row.popup = true;
     if (op === 'unpopup') row.popup = false;
+    if (op === 'splash') row.splash = true;
+    if (op === 'unsplash') row.splash = false;
     this.save(rows);
     return true;
   },
