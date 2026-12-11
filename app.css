@@ -193,15 +193,14 @@ textarea.input{min-height:96px;resize:vertical}
   -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
 }
 .splash-card{
-  position:fixed!important; inset:0!important; left:0!important; top:0!important;
-  width:100vw!important; height:100vh!important; margin:0!important;
+  position:fixed; left:0; top:0; width:100vw; height:100vh; margin:0;
   z-index:96; pointer-events:none; transform-origin:50% 50%;
   display:flex!important; flex-direction:column!important; align-items:center; justify-content:center;
   gap:15px; padding:max(6vh,26px) 7vw calc(6vh + env(safe-area-inset-bottom));
   border:0!important; border-radius:0!important; background:#fff!important;
   transform-style:preserve-3d!important; overflow:visible!important; animation:none!important;
   box-shadow:0 40px 120px rgba(0,0,0,.55)!important;
-  will-change:transform,opacity;
+  will-change:transform,opacity,width,height,left,top;
 }
 .splash-card::after{animation:none!important}
 .splash-card .rank{display:none!important}

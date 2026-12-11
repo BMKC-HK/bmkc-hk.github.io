@@ -746,6 +746,23 @@ document.addEventListener('click', (ev) => {
   if (c && c.dataset.id) state.flagId = c.dataset.id;
 }, true);
 
+/* ---------------- 數據逐項打入 ---------------- */
+function staggerCard(card) {
+  const parts = [
+    card.querySelector('.avatar'),
+    card.querySelector('.who'),
+    card.querySelector('.story'),
+    card.querySelector('.votebox'),
+  ].filter(Boolean);
+
+  parts.forEach((el, i) => {
+    el.animate([
+      { opacity: 0, transform: 'translateY(10px) scale(.94)' },
+      { opacity: 1, transform: 'translateY(0) scale(1)' },
+    ], { duration: 360, delay: 95 * i, easing: 'cubic-bezier(.2,.86,.3,1)', fill: 'backwards' });
+  });
+}
+
 /* ---------------- 落位衝擊（共用） ---------------- */
 function landingFx(card) {
   card.animate([
@@ -810,13 +827,24 @@ function runSplash(card) {
   veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out', fill: 'forwards' });
 
   const finish = () => {
-    clone.remove();
-    veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 320, easing: 'ease-in', fill: 'forwards' })
+    // 內容先淡出，白色圓角框獨自收成卡片大小
+    clone.querySelectorAll('.avatar,.who,.story,.votebox,.rank').forEach(el =>
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 190, easing: 'ease-out', fill: 'forwards' }));
+
+    veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 620, easing: 'ease-in', fill: 'forwards' })
       .finished.then(() => veil.remove());
-    card.style.visibility = '';
-    if (!document.getElementById('gate')) document.body.style.overflow = '';
-    landingFx(card);
-    spotRunning = false;
+
+    return clone.animate([
+      { left: '0px', top: '0px', width: VW + 'px', height: VH + 'px', borderRadius: '0px' },
+      { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px', borderRadius: '14px' },
+    ], { duration: 560, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards' }).finished.then(() => {
+      clone.remove();
+      card.style.visibility = '';
+      if (!document.getElementById('gate')) document.body.style.overflow = '';
+      staggerCard(card);
+      landingFx(card);
+      spotRunning = false;
+    });
   };
 
   clone.animate([
@@ -829,12 +857,7 @@ function runSplash(card) {
       { transform: at(0, 0, 1.012, -5, 7), offset: 0.5 },
       { transform: at(0, 0, 1, 0, 0), offset: 1 },
     ], { duration: 1500, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' }).finished)
-    .then(() => new Promise(res => setTimeout(res, 380)))
-    .then(() => clone.animate([
-      { transform: at(0, 0, 1, 0, 0), offset: 0 },
-      { transform: at(tx * 0.55, ty * 0.55, 0.7, -12, 16), opacity: 1, offset: 0.45 },
-      { transform: at(tx, ty, s0, 0, 0), opacity: 0.85, offset: 1 },
-    ], { duration: 760, easing: 'cubic-bezier(.3,.86,.3,1)', fill: 'forwards' }).finished)
+    .then(() => new Promise(res => setTimeout(res, 320)))
     .then(finish)
     .catch(finish);
 }
