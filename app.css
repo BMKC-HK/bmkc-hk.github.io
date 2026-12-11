@@ -193,16 +193,28 @@ textarea.input{min-height:96px;resize:vertical}
   -webkit-backdrop-filter:blur(7px);backdrop-filter:blur(7px);
 }
 .splash-card{
-  transform-style:preserve-3d!important;overflow:visible!important;
-  animation:none!important;border-radius:18px!important;
-  box-shadow:0 50px 120px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.09);
+  position:fixed!important; inset:0!important; left:0!important; top:0!important;
+  width:100vw!important; height:100vh!important; margin:0!important;
+  z-index:96; pointer-events:none; transform-origin:50% 50%;
+  display:flex!important; flex-direction:column!important; align-items:center; justify-content:center;
+  gap:15px; padding:max(6vh,26px) 7vw calc(6vh + env(safe-area-inset-bottom));
+  border:0!important; border-radius:0!important; background:#fff!important;
+  transform-style:preserve-3d!important; overflow:visible!important; animation:none!important;
+  box-shadow:0 40px 120px rgba(0,0,0,.55)!important;
+  will-change:transform,opacity;
 }
 .splash-card::after{animation:none!important}
-.splash-card .rank{transform:translateZ(58px)}
-.splash-card .avatar{transform:translateZ(52px);box-shadow:0 24px 44px rgba(0,0,0,.38)!important}
-.splash-card .who{transform:translateZ(30px)}
-.splash-card .story{transform:translateZ(18px)}
-.splash-card .vbtn{transform:translateZ(38px);box-shadow:0 12px 24px rgba(14,159,110,.35)}
+.splash-card .rank{align-self:flex-start;transform:translateZ(46px);font-size:14px}
+.splash-card .avatar{
+  width:min(52vw,320px);height:min(52vw,320px);border-radius:26px;object-fit:cover;
+  transform:translateZ(64px);box-shadow:0 26px 50px rgba(0,0,0,.35)!important;
+}
+.splash-card .body{width:100%;text-align:center;transform:translateZ(34px)}
+.splash-card .who{justify-content:center;font-size:21px;line-height:1.35}
+.splash-card .kebab{display:none!important}
+.splash-card .story{font-size:15px;text-align:center;-webkit-line-clamp:5;margin-top:10px}
+.splash-card .votebox{flex-direction:row;align-items:center;gap:9px;transform:translateZ(46px)}
+.splash-card .vbtn{min-width:104px;padding:12px;font-size:15px}
 .spot-clone{
   will-change:transform,box-shadow;border-radius:var(--radius)!important;backface-visibility:visible;
   animation:none!important;          /* 飛行期間停用金邊動畫，確保 60fps */

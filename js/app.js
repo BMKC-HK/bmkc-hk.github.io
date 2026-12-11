@@ -786,27 +786,28 @@ function landingFx(card) {
 function runSplash(card) {
   spotRunning = true;
   const r = card.getBoundingClientRect();
+  const VW = window.innerWidth, VH = window.innerHeight;
+
   const clone = card.cloneNode(true);
   clone.classList.add('splash-card');
   clone.removeAttribute('data-splash');
   clone.removeAttribute('data-popup');
-  Object.assign(clone.style, {
-    position: 'fixed', left: r.left + 'px', top: r.top + 'px',
-    width: r.width + 'px', height: r.height + 'px', margin: '0',
-    zIndex: '96', pointerEvents: 'none', transformOrigin: '50% 50%',
-  });
+
   const veil = document.createElement('div');
   veil.className = 'splash-veil';
   document.body.append(veil, clone);
   card.style.visibility = 'hidden';
   document.body.style.overflow = 'hidden';
 
-  const scale = Math.min((window.innerWidth * 0.94) / r.width, (window.innerHeight * 0.86) / r.height);
-  const dx = window.innerWidth / 2 - (r.left + r.width / 2);
-  const dy = window.innerHeight * 0.45 - (r.top + r.height / 2);
-  const big = 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + scale + ')';
+  // 由原本位置「展開」到全屏：FLIP，用 transform 回推
+  const s0 = Math.max(0.35, Math.min(1, r.width / VW));
+  const tx = (r.left + r.width / 2) - VW / 2;
+  const ty = (r.top + r.height / 2) - VH / 2;
+  const at = (x, y, sc, rx, ry) =>
+    'translate3d(' + x + 'px,' + y + 'px,0) scale(' + sc + ') perspective(1500px) ' +
+    'rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)';
 
-  veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 340, easing: 'ease-out', fill: 'forwards' });
+  veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out', fill: 'forwards' });
 
   const finish = () => {
     clone.remove();
@@ -819,20 +820,21 @@ function runSplash(card) {
   };
 
   clone.animate([
-    { transform: 'translate3d(0,0,0) scale(1) perspective(1500px) rotateX(0deg) rotateY(0deg)' },
-    { transform: big + ' perspective(1500px) rotateX(34deg) rotateY(-38deg)' },
-  ], { duration: 640, easing: 'cubic-bezier(.2,.9,.2,1)', fill: 'forwards' }).finished
+    { transform: at(tx, ty, s0, 0, 0), offset: 0 },
+    { transform: at(tx * 0.35, ty * 0.35, s0 + (1 - s0) * 0.55, 16, -22), offset: 0.55 },
+    { transform: at(0, 0, 1, 0, 0), offset: 1 },
+  ], { duration: 820, easing: 'cubic-bezier(.2,.9,.2,1)', fill: 'forwards' }).finished
     .then(() => clone.animate([
-      { transform: big + ' perspective(1500px) rotateX(34deg) rotateY(-38deg)' },
-      { transform: big + ' perspective(1500px) rotateX(0deg) rotateY(0deg)', offset: 0.42 },
-      { transform: big + ' perspective(1500px) rotateX(-7deg) rotateY(9deg)', offset: 0.7 },
-      { transform: big + ' perspective(1500px) rotateX(0deg) rotateY(0deg)' },
-    ], { duration: 1600, easing: 'cubic-bezier(.32,.72,.24,1)', fill: 'forwards' }).finished)
-    .then(() => new Promise(res => setTimeout(res, 420)))
+      { transform: at(0, 0, 1, 0, 0), offset: 0 },
+      { transform: at(0, 0, 1.012, -5, 7), offset: 0.5 },
+      { transform: at(0, 0, 1, 0, 0), offset: 1 },
+    ], { duration: 1500, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' }).finished)
+    .then(() => new Promise(res => setTimeout(res, 380)))
     .then(() => clone.animate([
-      { transform: big + ' perspective(1500px) rotateX(0deg) rotateY(0deg)' },
-      { transform: 'translate3d(0,0,0) scale(1) perspective(1500px) rotateX(0deg) rotateY(0deg)' },
-    ], { duration: 680, easing: 'cubic-bezier(.3,.86,.3,1)', fill: 'forwards' }).finished)
+      { transform: at(0, 0, 1, 0, 0), offset: 0 },
+      { transform: at(tx * 0.4, ty * 0.4, s0 + (1 - s0) * 0.45, -12, 16), offset: 0.45 },
+      { transform: at(tx, ty, s0, 0, 0), offset: 1 },
+    ], { duration: 760, easing: 'cubic-bezier(.3,.86,.3,1)', fill: 'forwards' }).finished)
     .then(finish)
     .catch(finish);
 }
