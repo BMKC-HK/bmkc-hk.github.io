@@ -850,6 +850,16 @@ function runSplash(card) {
     document.body.appendChild(ghost);
   }
 
+  // 全屏卡：把 huzz huzz huzz 用金框圍住
+  const storyEl = clone.querySelector('.story');
+  if (storyEl) {
+    const raw = storyEl.textContent || '';
+    if (/huzz/i.test(raw)) {
+      storyEl.innerHTML = esc(raw).replace(/huzz(?:\s+huzz)*/gi,
+        m => '<span class="gold-phrase">' + m + '</span>');
+    }
+  }
+
   // 主卡票數：先顯示合併前的數，合併時數上去
   const voteEl = clone.querySelector('.vbtn .n');
   const votesTo = ent.votes || 0;
