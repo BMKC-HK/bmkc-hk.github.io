@@ -186,6 +186,7 @@ textarea.input{min-height:96px;resize:vertical}
   .entry.featured,.entry.featured::after,.crown{animation:none}
 }
 
+.land-ripple{border:2px solid rgba(240,190,60,.9);border-radius:18px;z-index:94;box-shadow:0 0 18px rgba(240,190,60,.45)}
 .spot-clone{
   will-change:transform,box-shadow;border-radius:var(--radius)!important;backface-visibility:hidden;
   animation:none!important;          /* 飛行期間停用金邊動畫，確保 60fps */
