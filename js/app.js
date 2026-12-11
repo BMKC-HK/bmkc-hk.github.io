@@ -907,29 +907,29 @@ function runSplash(card) {
   }
 
   // 雙卡：一左一右彈出 → 合併 → 放大成全屏
-  const LX = -VW * 0.14, RX = VW * 0.14;
+  const LX = -VW * 0.235, RX = VW * 0.235;
 
   clone.animate([
     { transform: at(tx, ty, s0, 22, -26), opacity: 0.8, offset: 0 },
-    { transform: at(LX, 0, 0.62, 12, -20), opacity: 1, offset: 1 },
+    { transform: at(LX, VH * 0.07, 0.48, 12, -20), opacity: 1, offset: 1 },
   ], { duration: 700, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' });
 
   ghost.animate([
-    { transform: at(VW * 0.8, VH * 0.5, 0.5, 10, 26), opacity: 0, offset: 0 },
-    { transform: at(RX, 0, 0.62, 12, 20), opacity: 1, offset: 0.9 },
-    { transform: at(RX, 0, 0.62, 12, 20), opacity: 1, offset: 1 },
+    { transform: at(VW * 0.85, VH * 0.55, 0.46, 10, 26), opacity: 0, offset: 0 },
+    { transform: at(RX, VH * 0.07, 0.48, 12, 20), opacity: 1, offset: 0.9 },
+    { transform: at(RX, VH * 0.07, 0.48, 12, 20), opacity: 1, offset: 1 },
   ], { duration: 700, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' }).finished
     .then(() => {
       ghost.animate([
-        { transform: at(RX, 0, 0.62, 12, 20), opacity: 1 },
-        { transform: at(LX * 0.5, 0, 0.6, 8, -10), opacity: 0.55, offset: 0.65 },
-        { transform: at(LX, 0, 0.55, 5, -6), opacity: 0 },
+        { transform: at(RX, VH * 0.07, 0.48, 12, 20), opacity: 1 },
+        { transform: at(LX * 0.45, VH * 0.03, 0.5, 8, -10), opacity: 0.6, offset: 0.65 },
+        { transform: at(LX, VH * 0.07, 0.46, 5, -6), opacity: 0 },
       ], { duration: 420, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' }).finished
         .then(() => ghost.remove());
 
       clone.animate([
-        { transform: at(LX, 0, 0.62, 12, -20) },
-        { transform: at(0, 0, 0.69, 6, -8), offset: 0.32 },
+        { transform: at(LX, VH * 0.07, 0.48, 12, -20) },
+        { transform: at(0, 0, 0.66, 6, -8), offset: 0.32 },
         { transform: at(0, 0, 1, 0, 0), offset: 1 },
       ], { duration: 780, easing: 'cubic-bezier(.3,.86,.3,1)', fill: 'forwards' }).finished
         .then(holdAndReturn);
