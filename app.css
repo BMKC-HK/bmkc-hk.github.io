@@ -197,7 +197,7 @@ textarea.input{min-height:96px;resize:vertical}
   z-index:96; pointer-events:none; transform-origin:50% 50%;
   display:flex!important; flex-direction:column!important; align-items:center; justify-content:center;
   gap:15px; padding:max(6vh,26px) 7vw calc(6vh + env(safe-area-inset-bottom));
-  border:0!important; border-radius:0!important; background:#fff!important;
+  border:0!important; border-radius:0; background:#fff!important;
   transform-style:preserve-3d!important; overflow:visible!important; animation:none!important;
   box-shadow:0 40px 120px rgba(0,0,0,.55)!important;
   will-change:transform,opacity,width,height,left,top;
