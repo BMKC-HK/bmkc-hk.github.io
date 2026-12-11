@@ -202,7 +202,7 @@ textarea.input{min-height:96px;resize:vertical}
   box-shadow:0 40px 120px rgba(0,0,0,.55)!important;
   will-change:transform,opacity,width,height,left,top;
 }
-.splash-card::after{animation:none!important}
+.splash-card::after{display:none!important}
 .splash-card .rank{display:none!important}
 .splash-card .body{flex:0 0 auto!important}
 .splash-card .avatar{
@@ -226,7 +226,7 @@ textarea.input{min-height:96px;resize:vertical}
   will-change:transform,box-shadow;border-radius:var(--radius)!important;backface-visibility:visible;
   animation:none!important;          /* 飛行期間停用金邊動畫，確保 60fps */
 }
-.spot-clone::after{animation:none!important}
+.spot-clone::after{display:none!important}
 
 /* ---------- tabbar ---------- */
 .tabbar{
