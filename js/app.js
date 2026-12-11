@@ -19,6 +19,7 @@ const state = {
   flagId: '',
   voted: votedSet(),
   taps: 0,
+  spotlightDone: false,
 };
 
 /* ---------------- 小工具 ---------------- */
@@ -106,6 +107,7 @@ function showNotice(force) {
       LS.set('kb.notice', NOTICE_VERSION);
       g.remove();
       document.body.style.overflow = '';
+      setTimeout(() => { if (state.tab === 'rank') maybeSpotlight(); }, 120);
     };
   }, 1000);
 }
@@ -154,7 +156,7 @@ function viewRank() {
     const g = pos === 0 ? 'g1' : pos === 1 ? 'g2' : pos === 2 ? 'g3' : '';
     const voted = state.voted.has(r.id);
     const feat = !!r.featured;
-    return `<article class="card entry ${feat ? 'featured' : ''} ${pos < 3 ? 'is-top' : ''}" data-id="${esc(r.id)}">
+    return `<article class="card entry ${feat ? 'featured' : ''} ${pos < 3 ? 'is-top' : ''}" data-id="${esc(r.id)}"${r.popup ? ' data-popup="1"' : ''}>
       <div class="rank ${g} ${r.pinned ? 'top' : ''}">${r.pinned ? 'TOP' : feat ? '★' : pos + 1}</div>
       <img class="avatar" src="${esc(avatarFor(r))}" alt="${esc(r.name)}" loading="lazy">
       <div class="body">
@@ -263,6 +265,70 @@ function render() {
   document.body.dataset.tab = state.tab;
   $$('.tabbar button').forEach(b => b.setAttribute('aria-selected', String(b.dataset.go === state.tab)));
   bind();
+  if (state.tab === 'rank') requestAnimationFrame(() => maybeSpotlight());
+}
+
+/* ---------------- 出場動畫（彈出 → 旋轉兩圈 → 回位） ---------------- */
+let spotRunning = false;
+
+function maybeSpotlight() {
+  if (state.spotlightDone || spotRunning) return;
+  if (document.getElementById('gate')) return;          // 免責聲明未關，稍後再播
+  const card = document.querySelector('.entry[data-popup="1"]');
+  if (!card) return;
+  state.spotlightDone = true;
+  if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  runSpotlight(card);
+}
+
+function runSpotlight(card) {
+  spotRunning = true;
+  const r = card.getBoundingClientRect();
+  const clone = card.cloneNode(true);
+  clone.classList.add('spot-clone');
+  clone.removeAttribute('data-popup');
+  Object.assign(clone.style, {
+    position: 'fixed', left: r.left + 'px', top: r.top + 'px',
+    width: r.width + 'px', height: r.height + 'px', margin: '0',
+    zIndex: '95', pointerEvents: 'none', transformOrigin: '50% 50%',
+  });
+  document.body.appendChild(clone);
+  card.style.visibility = 'hidden';
+  document.body.style.overflow = 'hidden';
+  window.scrollTo({ top: window.scrollY });   // 鎖定滾動，避免回位位置偏移
+
+  const dx = window.innerWidth / 2 - (r.left + r.width / 2);
+  const dy = window.innerHeight * 0.42 - (r.top + r.height / 2);
+  const at = `translate3d(${dx}px,${dy}px,0)`;
+
+  const done = () => {
+    clone.remove();
+    card.style.visibility = '';
+    if (!document.getElementById('gate')) document.body.style.overflow = '';
+    card.animate(
+      [{ transform: 'scale(1)' }, { transform: 'scale(1.03)' }, { transform: 'scale(1)' }],
+      { duration: 460, easing: 'cubic-bezier(.3,.8,.3,1)' }
+    );
+    spotRunning = false;
+  };
+
+  const fly = clone.animate([
+    { transform: 'translate3d(0,0,0) scale(1) rotate(0deg)', boxShadow: '0 2px 8px rgba(16,24,40,.10)' },
+    { transform: `${at} scale(1.10) rotate(0deg)`, boxShadow: '0 28px 60px rgba(16,24,40,.28)' },
+  ], { duration: 640, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' }).finished;
+
+  fly
+    .then(() => clone.animate([
+      { transform: `${at} scale(1.10) rotate(0deg)` },
+      { transform: `${at} scale(1.135) rotate(360deg)` },
+      { transform: `${at} scale(1.10) rotate(720deg)` },
+    ], { duration: 1180, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards' }).finished)
+    .then(() => clone.animate([
+      { transform: `${at} scale(1.10) rotate(720deg)` },
+      { transform: 'translate3d(0,0,0) scale(1) rotate(720deg)' },
+    ], { duration: 720, easing: 'cubic-bezier(.3,.85,.3,1)', fill: 'forwards' }).finished)
+    .then(done)
+    .catch(done);
 }
 
 /* ---------------- 事件 ---------------- */
@@ -587,6 +653,7 @@ async function openAdmin() {
           <button class="mini" data-act="admin-edit" data-id="${esc(r.id)}">編輯</button>
           <button class="mini ${r.featured ? 'on' : ''}" data-act="admin-op" data-op="${r.featured ? 'unfeature' : 'feature'}" data-id="${esc(r.id)}">${r.featured ? '取消主角' : '主角'}</button>
           <button class="mini ${r.pinned ? 'on' : ''}" data-act="admin-op" data-op="${r.pinned ? 'unpin' : 'pin'}" data-id="${esc(r.id)}">${r.pinned ? '取消置頂' : '置頂'}</button>
+          <button class="mini ${r.popup ? 'on' : ''}" data-act="admin-op" data-op="${r.popup ? 'unpopup' : 'popup'}" data-id="${esc(r.id)}">${r.popup ? '取消彈出' : '彈出'}</button>
           ${r.flag_note ? `${r.has_selfie ? `<button class="mini" data-act="admin-photo" data-id="${esc(r.id)}">自拍照</button>` : ''}
             <button class="mini" data-act="admin-reject" data-id="${esc(r.id)}">駁回</button>` : ''}
           <button class="mini ${r.status === 'hidden' ? '' : 'on'}" data-act="admin-op" data-op="${r.status === 'hidden' ? 'show' : 'hide'}" data-id="${esc(r.id)}">${r.status === 'hidden' ? '公開' : '隱藏'}</button>

@@ -153,6 +153,8 @@ const LocalDB = {
     if (op === 'unfeature') row.featured = false;
     if (op === 'pin') row.pinned = true;
     if (op === 'unpin') row.pinned = false;
+    if (op === 'popup') row.popup = true;
+    if (op === 'unpopup') row.popup = false;
     this.save(rows);
     return true;
   },

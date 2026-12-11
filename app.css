@@ -186,6 +186,8 @@ textarea.input{min-height:96px;resize:vertical}
   .entry.featured,.entry.featured::after,.crown{animation:none}
 }
 
+.spot-clone{will-change:transform,box-shadow;border-radius:var(--radius)!important;backface-visibility:hidden}
+
 /* ---------- tabbar ---------- */
 .tabbar{
   position:fixed;left:0;right:0;bottom:0;z-index:40;
