@@ -309,7 +309,7 @@ function runSpotlight(card) {
     // 1) 落位重擊：先壓落再彈起
     card.animate([
       { transform: 'scale(1)', offset: 0 },
-      { transform: 'scale(1.075)', offset: 0.16 },
+      { transform: 'scale(1.09)', offset: 0.16 },
       { transform: 'scale(0.992)', offset: 0.58 },
       { transform: 'scale(1)', offset: 1 },
     ], { duration: 560, easing: 'cubic-bezier(.22,.9,.24,1)' });
@@ -323,7 +323,7 @@ function runSpotlight(card) {
       width: (lr.width + 16) + 'px', height: (lr.height + 16) + 'px', pointerEvents: 'none',
     });
     document.body.appendChild(ring);
-    ring.animate([{ transform: 'scale(.97)', opacity: .6 }, { transform: 'scale(1.14)', opacity: 0 }],
+    ring.animate([{ transform: 'scale(.97)', opacity: .7 }, { transform: 'scale(1.2)', opacity: 0 }],
       { duration: 560, easing: 'cubic-bezier(.2,.7,.3,1)' }).finished.then(() => ring.remove());
 
     // 3) 其他卡片像波一樣被震開，越遠越遲、越細
@@ -332,7 +332,7 @@ function runSpotlight(card) {
     list.forEach((c, i) => {
       if (c === card) return;
       const d = Math.abs(i - idx);
-      const amp = d === 1 ? 10 : d === 2 ? 7 : d === 3 ? 4.5 : 2.5;
+      const amp = d === 1 ? 14 : d === 2 ? 10 : d === 3 ? 6.5 : 3.5;
       const delay = Math.min(d * 55, 330);
       c.animate([
         { transform: 'translateY(0)', offset: 0 },
