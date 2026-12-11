@@ -835,6 +835,7 @@ function runSplash(card) {
   if (merge) {
     ghost = card.cloneNode(true);
     ghost.classList.add('splash-card', 'splash-ghost');
+    ghost.style.visibility = '';           // 克隆時母卡已隱藏，這裡要還原
     ghost.removeAttribute('data-splash');
     ghost.removeAttribute('data-popup');
     ghost.querySelectorAll('.crown').forEach(n => n.remove());

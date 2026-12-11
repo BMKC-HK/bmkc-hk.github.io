@@ -1,5 +1,5 @@
 /* 善意榜 service worker — 網絡優先，快取作後備 */
-const CACHE = 'kindness-v19';
+const CACHE = 'kindness-v20';
 const SHELL = [
   './', './index.html', './app.css',
   './js/backend.js', './js/app.js',
