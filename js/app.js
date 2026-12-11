@@ -799,11 +799,25 @@ function landingFx(card) {
   });
 }
 
-/* ---------------- 全屏立體開場 ---------------- */
+/* ---------------- 全屏立體開場（可兩卡合併） ---------------- */
+function countUp(el, from, to, dur) {
+  if (!el) return;
+  const t0 = performance.now();
+  const tick = (t) => {
+    const k = Math.min(1, (t - t0) / dur);
+    const e = 1 - Math.pow(1 - k, 3);
+    el.textContent = Math.round(from + (to - from) * e);
+    if (k < 1) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}
+
 function runSplash(card) {
   spotRunning = true;
   const r = card.getBoundingClientRect();
   const VW = window.innerWidth, VH = window.innerHeight;
+  const ent = (state.entries || []).find(x => x.id === card.dataset.id) || {};
+  const merge = ent.merge_name ? ent : null;
 
   const clone = card.cloneNode(true);
   clone.classList.add('splash-card');
@@ -816,8 +830,32 @@ function runSplash(card) {
   card.style.visibility = 'hidden';
   document.body.style.overflow = 'hidden';
 
-  // 由原本位置「展開」到全屏：FLIP，用 transform 回推
-  const s0 = 0.52;
+  // 合併的第二張卡（內容用被合併那位）
+  let ghost = null;
+  if (merge) {
+    ghost = card.cloneNode(true);
+    ghost.classList.add('splash-card', 'splash-ghost');
+    ghost.removeAttribute('data-splash');
+    ghost.removeAttribute('data-popup');
+    ghost.querySelectorAll('.crown').forEach(n => n.remove());
+    const who = ghost.querySelector('.who');
+    if (who) who.textContent = merge.merge_name;
+    const st = ghost.querySelector('.story');
+    if (st) st.textContent = merge.merge_story || '';
+    const av = ghost.querySelector('.avatar');
+    if (av) av.src = merge.merge_photo || avatarDataURL(merge.merge_name);
+    const vn = ghost.querySelector('.vbtn .n');
+    if (vn) vn.textContent = merge.merge_votes || 0;
+    document.body.appendChild(ghost);
+  }
+
+  // 主卡票數：先顯示合併前的數，合併時數上去
+  const voteEl = clone.querySelector('.vbtn .n');
+  const votesTo = ent.votes || 0;
+  const votesFrom = merge ? Math.max(0, votesTo - (merge.merge_votes || 0)) : votesTo;
+  if (merge && voteEl) voteEl.textContent = votesFrom;
+
+  const s0 = 0.5;
   const tx = (r.left + r.width / 2) - VW / 2;
   const ty = (r.top + r.height / 2) - VH / 2;
   const at = (x, y, sc, rx, ry) =>
@@ -827,7 +865,6 @@ function runSplash(card) {
   veil.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out', fill: 'forwards' });
 
   const finish = () => {
-    // 內容先淡出，白色圓角框獨自收成卡片大小
     clone.querySelectorAll('.avatar,.who,.story,.votebox,.rank').forEach(el =>
       el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 190, easing: 'ease-out', fill: 'forwards' }));
 
@@ -847,18 +884,58 @@ function runSplash(card) {
     });
   };
 
-  clone.animate([
-    { transform: at(tx, ty, s0, 24, -30), opacity: 0.75, offset: 0 },
-    { transform: at(tx * 0.5, ty * 0.5, 0.72, 14, -18), opacity: 1, offset: 0.5 },
-    { transform: at(0, 0, 1, 0, 0), opacity: 1, offset: 1 },
-  ], { duration: 840, easing: 'cubic-bezier(.2,.9,.2,1)', fill: 'forwards' }).finished
-    .then(() => clone.animate([
+  const holdAndReturn = () => {
+    clone.animate([
       { transform: at(0, 0, 1, 0, 0), offset: 0 },
       { transform: at(0, 0, 1.012, -5, 7), offset: 0.5 },
       { transform: at(0, 0, 1, 0, 0), offset: 1 },
-    ], { duration: 1500, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' }).finished)
-    .then(() => new Promise(res => setTimeout(res, 320)))
-    .then(finish)
+    ], { duration: 1500, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' }).finished
+      .then(() => new Promise(res => setTimeout(res, 320)))
+      .then(finish)
+      .catch(finish);
+  };
+
+  if (!ghost) {
+    clone.animate([
+      { transform: at(tx, ty, s0, 24, -30), opacity: 0.75, offset: 0 },
+      { transform: at(tx * 0.5, ty * 0.5, 0.72, 14, -18), opacity: 1, offset: 0.5 },
+      { transform: at(0, 0, 1, 0, 0), opacity: 1, offset: 1 },
+    ], { duration: 840, easing: 'cubic-bezier(.2,.9,.2,1)', fill: 'forwards' }).finished
+      .then(holdAndReturn)
+      .catch(finish);
+    return;
+  }
+
+  // 雙卡：一左一右彈出 → 合併 → 放大成全屏
+  const LX = -VW * 0.14, RX = VW * 0.14;
+
+  clone.animate([
+    { transform: at(tx, ty, s0, 22, -26), opacity: 0.8, offset: 0 },
+    { transform: at(LX, 0, 0.62, 12, -20), opacity: 1, offset: 1 },
+  ], { duration: 700, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' });
+
+  ghost.animate([
+    { transform: at(VW * 0.8, VH * 0.5, 0.5, 10, 26), opacity: 0, offset: 0 },
+    { transform: at(RX, 0, 0.62, 12, 20), opacity: 1, offset: 0.9 },
+    { transform: at(RX, 0, 0.62, 12, 20), opacity: 1, offset: 1 },
+  ], { duration: 700, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' }).finished
+    .then(() => {
+      ghost.animate([
+        { transform: at(RX, 0, 0.62, 12, 20), opacity: 1 },
+        { transform: at(LX * 0.5, 0, 0.6, 8, -10), opacity: 0.55, offset: 0.65 },
+        { transform: at(LX, 0, 0.55, 5, -6), opacity: 0 },
+      ], { duration: 420, easing: 'cubic-bezier(.4,.1,.3,1)', fill: 'forwards' }).finished
+        .then(() => ghost.remove());
+
+      clone.animate([
+        { transform: at(LX, 0, 0.62, 12, -20) },
+        { transform: at(0, 0, 0.69, 6, -8), offset: 0.32 },
+        { transform: at(0, 0, 1, 0, 0), offset: 1 },
+      ], { duration: 780, easing: 'cubic-bezier(.3,.86,.3,1)', fill: 'forwards' }).finished
+        .then(holdAndReturn);
+
+      countUp(voteEl, votesFrom, votesTo, 760);
+    })
     .catch(finish);
 }
 

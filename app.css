@@ -216,6 +216,12 @@ textarea.input{min-height:96px;resize:vertical}
 .splash-card .votebox{flex-direction:row;align-items:center;gap:9px;transform:translateZ(46px)}
 .splash-card .vbtn{min-width:104px;padding:12px;font-size:15px}
 .splash-card .votebox{margin-top:6px}
+.splash-ghost{
+  background:#FBFCFE!important;
+  box-shadow:0 40px 90px rgba(0,0,0,.5)!important;
+}
+.splash-ghost .vbtn{background:#EEF1F6!important;color:#475467!important;box-shadow:none!important}
+.splash-ghost .avatar{box-shadow:0 20px 40px rgba(0,0,0,.3)!important}
 .spot-clone{
   will-change:transform,box-shadow;border-radius:var(--radius)!important;backface-visibility:visible;
   animation:none!important;          /* 飛行期間停用金邊動畫，確保 60fps */
