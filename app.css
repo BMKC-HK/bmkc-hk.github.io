@@ -186,7 +186,11 @@ textarea.input{min-height:96px;resize:vertical}
   .entry.featured,.entry.featured::after,.crown{animation:none}
 }
 
-.spot-clone{will-change:transform,box-shadow;border-radius:var(--radius)!important;backface-visibility:hidden}
+.spot-clone{
+  will-change:transform,box-shadow;border-radius:var(--radius)!important;backface-visibility:hidden;
+  animation:none!important;          /* 飛行期間停用金邊動畫，確保 60fps */
+}
+.spot-clone::after{animation:none!important}
 
 /* ---------- tabbar ---------- */
 .tabbar{
