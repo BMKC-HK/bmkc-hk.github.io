@@ -800,7 +800,7 @@ function runSplash(card) {
   document.body.style.overflow = 'hidden';
 
   // 由原本位置「展開」到全屏：FLIP，用 transform 回推
-  const s0 = Math.max(0.35, Math.min(1, r.width / VW));
+  const s0 = 0.52;
   const tx = (r.left + r.width / 2) - VW / 2;
   const ty = (r.top + r.height / 2) - VH / 2;
   const at = (x, y, sc, rx, ry) =>
@@ -820,10 +820,10 @@ function runSplash(card) {
   };
 
   clone.animate([
-    { transform: at(tx, ty, s0, 0, 0), offset: 0 },
-    { transform: at(tx * 0.35, ty * 0.35, s0 + (1 - s0) * 0.55, 16, -22), offset: 0.55 },
-    { transform: at(0, 0, 1, 0, 0), offset: 1 },
-  ], { duration: 820, easing: 'cubic-bezier(.2,.9,.2,1)', fill: 'forwards' }).finished
+    { transform: at(tx, ty, s0, 24, -30), opacity: 0.75, offset: 0 },
+    { transform: at(tx * 0.5, ty * 0.5, 0.72, 14, -18), opacity: 1, offset: 0.5 },
+    { transform: at(0, 0, 1, 0, 0), opacity: 1, offset: 1 },
+  ], { duration: 840, easing: 'cubic-bezier(.2,.9,.2,1)', fill: 'forwards' }).finished
     .then(() => clone.animate([
       { transform: at(0, 0, 1, 0, 0), offset: 0 },
       { transform: at(0, 0, 1.012, -5, 7), offset: 0.5 },
@@ -832,8 +832,8 @@ function runSplash(card) {
     .then(() => new Promise(res => setTimeout(res, 380)))
     .then(() => clone.animate([
       { transform: at(0, 0, 1, 0, 0), offset: 0 },
-      { transform: at(tx * 0.4, ty * 0.4, s0 + (1 - s0) * 0.45, -12, 16), offset: 0.45 },
-      { transform: at(tx, ty, s0, 0, 0), offset: 1 },
+      { transform: at(tx * 0.55, ty * 0.55, 0.7, -12, 16), opacity: 1, offset: 0.45 },
+      { transform: at(tx, ty, s0, 0, 0), opacity: 0.85, offset: 1 },
     ], { duration: 760, easing: 'cubic-bezier(.3,.86,.3,1)', fill: 'forwards' }).finished)
     .then(finish)
     .catch(finish);
