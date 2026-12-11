@@ -268,7 +268,24 @@ function render() {
   if (state.tab === 'rank') requestAnimationFrame(() => maybeSpotlight());
 }
 
-/* ---------------- 出場動畫（彈出 → 旋轉兩圈 → 回位） ---------------- */
+/* ---------------- 出場動畫（彈出 → 旋轉 → 重擊落位） ---------------- */
+const SPINS = [
+  { name: 'z2',    three: false, from: 'rotate(0deg)',              mid: 'rotate(360deg)',             to: 'rotate(720deg)',              dur: 1180 },
+  { name: 'flipY', three: true,  from: 'rotateY(0deg)',             mid: 'rotateY(360deg)',            to: 'rotateY(720deg)',             dur: 1260 },
+  { name: 'flipX', three: true,  from: 'rotateX(0deg)',             mid: 'rotateX(360deg)',            to: 'rotateX(720deg)',             dur: 1260 },
+  { name: 'diagA', three: true,  from: 'rotate3d(1,1,0,0deg)',      mid: 'rotate3d(1,1,0,270deg)',     to: 'rotate3d(1,1,0,540deg)',      dur: 1320 },
+  { name: 'diagB', three: true,  from: 'rotate3d(-1,1,0,0deg)',     mid: 'rotate3d(-1,1,0,360deg)',    to: 'rotate3d(-1,1,0,720deg)',     dur: 1360 },
+  { name: 'mix',   three: true,  from: 'rotateY(0deg) rotateZ(0deg)', mid: 'rotateY(180deg) rotateZ(180deg)', to: 'rotateY(360deg) rotateZ(360deg)', dur: 1300 },
+];
+
+function pickSpin() {
+  const last = LS.get('kb.lastspin', '');
+  const pool = SPINS.filter(x => x.name !== last);
+  const pick = pool[Math.floor(Math.random() * pool.length)] || SPINS[0];
+  LS.set('kb.lastspin', pick.name);
+  return pick;
+}
+
 let spotRunning = false;
 
 function maybeSpotlight() {
@@ -345,20 +362,25 @@ function runSpotlight(card) {
     spotRunning = false;
   };
 
+  const spin = pickSpin();
+  clone.dataset.spin = spin.name;
+  const P = spin.three ? 'perspective(1100px) ' : '';
+  const T = (x, y, sc, rot) => `translate3d(${x}px,${y}px,0) scale(${sc}) ${P}${rot}`;
+
   const fly = clone.animate([
-    { transform: 'translate3d(0,0,0) scale(1) rotate(0deg)', boxShadow: '0 2px 8px rgba(16,24,40,.10)' },
-    { transform: `${at} scale(1.10) rotate(0deg)`, boxShadow: '0 28px 60px rgba(16,24,40,.28)' },
+    { transform: T(0, 0, 1, spin.from), boxShadow: '0 2px 8px rgba(16,24,40,.10)' },
+    { transform: T(dx, dy, 1.10, spin.from), boxShadow: '0 28px 60px rgba(16,24,40,.28)' },
   ], { duration: 640, easing: 'cubic-bezier(.2,.9,.25,1)', fill: 'forwards' }).finished;
 
   fly
     .then(() => clone.animate([
-      { transform: `${at} scale(1.10) rotate(0deg)` },
-      { transform: `${at} scale(1.135) rotate(360deg)` },
-      { transform: `${at} scale(1.10) rotate(720deg)` },
-    ], { duration: 1180, easing: 'cubic-bezier(.45,.05,.25,1)', fill: 'forwards' }).finished)
+      { transform: T(dx, dy, 1.10, spin.from) },
+      { transform: T(dx, dy, 1.14, spin.mid) },
+      { transform: T(dx, dy, 1.10, spin.to) },
+    ], { duration: spin.dur, easing: 'cubic-bezier(.42,.06,.24,1)', fill: 'forwards' }).finished)
     .then(() => clone.animate([
-      { transform: `${at} scale(1.10) rotate(720deg)` },
-      { transform: 'translate3d(0,0,0) scale(1) rotate(720deg)' },
+      { transform: T(dx, dy, 1.10, spin.to) },
+      { transform: T(0, 0, 1, spin.to) },
     ], { duration: 720, easing: 'cubic-bezier(.3,.85,.3,1)', fill: 'forwards' }).finished)
     .then(done)
     .catch(done);
