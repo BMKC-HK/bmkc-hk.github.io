@@ -242,15 +242,15 @@ textarea.input{min-height:96px;resize:vertical}
 }
 .splash-card .vbtn svg{fill:#8A5B00!important}
 .splash-card .vbtn .n{
-  font-size:26px;font-weight:800;line-height:1.1;
-  background:linear-gradient(100deg,#8A5B00 0%,#E0B23A 22%,#FFFDF2 42%,#F6D06A 58%,#8A5B00 100%);
-  background-size:260% 100%;
-  -webkit-background-clip:text;background-clip:text;
-  -webkit-text-fill-color:transparent;
-  animation:goldTextFlow 2.6s linear infinite;
-  filter:drop-shadow(0 2px 7px rgba(214,164,0,.55));
+  display:inline-block;font-size:27px;font-weight:800;line-height:1.15;
+  color:#8A5B00;
+  text-shadow:0 0 6px rgba(255,214,102,.95),0 0 16px rgba(230,180,60,.7),0 2px 2px rgba(120,80,0,.3);
+  animation:goldGlowText 2.4s ease-in-out infinite;
 }
-@keyframes goldTextFlow{0%{background-position:0% 50%}100%{background-position:260% 50%}}
+@keyframes goldGlowText{
+  0%,100%{text-shadow:0 0 6px rgba(255,214,102,.9),0 0 14px rgba(230,180,60,.6),0 2px 2px rgba(120,80,0,.3)}
+  50%{text-shadow:0 0 11px rgba(255,240,180,1),0 0 30px rgba(240,190,60,.95),0 0 48px rgba(240,190,60,.5),0 2px 2px rgba(120,80,0,.3)}
+}
 .spot-clone{
   will-change:transform,box-shadow;border-radius:var(--radius)!important;backface-visibility:visible;
   animation:none!important;          /* 飛行期間停用金邊動畫，確保 60fps */
