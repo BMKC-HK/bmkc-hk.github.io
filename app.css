@@ -211,7 +211,7 @@ textarea.input{min-height:96px;resize:vertical}
 }
 .splash-card .body{width:100%;text-align:center;transform:translateZ(34px)}
 .splash-card .who{justify-content:center;font-size:21px;line-height:1.35}
-.splash-card .kebab{display:none!important}
+.splash-card .kebab,.splash-card .more{display:none!important}
 .splash-card .story{font-size:15.5px;text-align:center;-webkit-line-clamp:5;margin-top:10px}
 .splash-card .votebox{flex-direction:row;align-items:center;gap:9px;transform:translateZ(46px)}
 .splash-card .vbtn{min-width:104px;padding:12px;font-size:15px}
