@@ -16,6 +16,7 @@ const state = {
   photo: '',      // 投稿相片 data URL
   editPhoto: undefined,  // 管理員編輯中的相片：undefined=不變、null=移除、字串=新圖
   flagPhoto: '',         // 下架申請的自拍照 data URL
+  draft: { name: '', class_label: '', story: '', consent: false },
   flagId: '',
   voted: votedSet(),
   taps: 0,
@@ -34,10 +35,18 @@ function toast(msg) {
 
 function openSheet(html) {
   const s = $('#sheet');
-  s.innerHTML = '<div class="panel">' + html + '</div>';
+  s.innerHTML = '<div class="panel" role="dialog" aria-modal="true" tabindex="-1">' + html + '</div>';
   s.hidden = false;
   document.body.style.overflow = 'hidden';
+  const panel = s.querySelector('.panel');
+  if (panel) setTimeout(() => panel.focus({ preventScroll: true }), 30);
 }
+
+/* 點擊深色背景關閉 */
+document.addEventListener('click', (ev) => {
+  const sh = $('#sheet');
+  if (sh && !sh.hidden && ev.target === sh) closeSheet();
+});
 function closeSheet() {
   const s = $('#sheet');
   s.hidden = true; s.innerHTML = '';
@@ -160,7 +169,7 @@ function viewRank() {
       <div class="rank ${g} ${r.pinned ? 'top' : ''}">${r.pinned ? 'TOP' : feat ? '★' : pos + 1}</div>
       <img class="avatar" src="${esc(avatarFor(r))}" alt="${esc(r.name)}" loading="lazy">
       <div class="body">
-        <div class="who">${feat ? '<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5l4.2 4L12 4.5l4.8 7L21 7.5l-1.9 10.8H4.9L3 7.5z"/></svg>' : ''}${esc(r.name)}${r.class_label ? `<span class="cls">${esc(r.class_label)}</span>` : ''}
+        <div class="who">${feat ? '<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7.5l4.2 4L12 4.5l4.8 7L21 7.5l-1.9 10.8H4.9L3 7.5z"/></svg>' : ''}<span class="nm">${esc(r.name)}</span>${r.class_label ? `<span class="cls">${esc(r.class_label)}</span>` : ''}
           <button class="kebab" data-act="menu" aria-label="更多">⋯</button></div>
         <div class="story" data-story>${esc(r.story)}</div>
       </div>
@@ -189,22 +198,22 @@ function viewSubmit() {
       <p class="tiny muted" style="margin:0 0 14px">寫下一件真實發生過的善事，比任何形容詞都有力。</p>
 
       <label class="field"><span>姓名或稱呼 <em style="color:#D92D20;font-style:normal">*</em></span>
-        <input class="input" id="f-name" maxlength="40" placeholder="例：陳老師、阿萍、廁所所長" autocomplete="off">
+        <input class="input" id="f-name" maxlength="40" placeholder="例：陳老師、阿萍、廁所所長" autocomplete="off" value="${esc(state.draft.name)}">
       </label>
 
       <label class="field"><span>班別或身份 <span class="hint">（可留空）</span></span>
-        <input class="input" id="f-class" maxlength="20" placeholder="例：5B、農場主" autocomplete="off">
+        <input class="input" id="f-class" maxlength="20" placeholder="例：5B、農場主" autocomplete="off" value="${esc(state.draft.class_label)}">
       </label>
 
       <label class="field"><span>他做過的好事 <em style="color:#D92D20;font-style:normal">*</em></span>
-        <textarea class="input" id="f-story" maxlength="600" placeholder="例：我數學一直跟不上，他每個小息都留下來陪我重做題目，從來沒有不耐煩。"></textarea>
-        <div class="counter"><span id="c-story">0</span>/600</div>
+        <textarea class="input" id="f-story" maxlength="600" placeholder="例：我數學一直跟不上，他每個小息都留下來陪我重做題目，從來沒有不耐煩。">${esc(state.draft.story)}</textarea>
+        <div class="counter"><span id="c-story">${(state.draft.story || '').length}</span>/600</div>
       </label>
 
       <div class="field">
         <span style="display:block;font-size:12.5px;font-weight:700;color:#344054;margin-bottom:5px">相片 <span class="hint" style="font-weight:400;color:var(--muted)">（可留空）</span></span>
         <div class="photopick">
-          <div class="prev" id="prev">未選擇</div>
+          <div class="prev" id="prev">${state.photo ? `<img src="${state.photo}" alt="預覽">` : '未選擇'}</div>
           <div style="flex:1">
             <button class="btn ghost" data-act="pick">選擇相片</button>
             <button class="btn ghost" data-act="clearpic" style="margin-left:6px">清除</button>
@@ -215,7 +224,7 @@ function viewSubmit() {
       </div>
 
       <label class="check" style="margin:4px 0 14px">
-        <input type="checkbox" id="f-consent">
+        <input type="checkbox" id="f-consent"${state.draft.consent ? ' checked' : ''}>
         <span>我確認內容真實，並已獲得當事人同意公開其姓名及相片；日後對方要求下架，我會配合。</span>
       </label>
 
@@ -352,25 +361,61 @@ function runSpotlight(card) {
     .catch(done);
 }
 
+/* ---------------- 展開全文：可隨版面重算、可鍵盤操作 ---------------- */
+function syncMoreLinks() {
+  $$('.entry .more').forEach(b => b.remove());
+  $$('.entry').forEach(card => {
+    const st = card.querySelector('[data-story]');
+    if (!st || st.classList.contains('open')) return;
+    if (st.scrollHeight - st.clientHeight <= 3) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'more';
+    b.dataset.act = 'expand';
+    b.textContent = '展開全文';
+    b.setAttribute('aria-expanded', 'false');
+    st.after(b);
+  });
+}
+
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(syncMoreLinks, 180);
+});
+window.addEventListener('orientationchange', () => setTimeout(syncMoreLinks, 260));
+
+/* 鍵盤：Enter / Space 觸發任何 data-act 元素 */
+document.addEventListener('keydown', (ev) => {
+  if (ev.key === 'Escape') {
+    const sh = $('#sheet');
+    if (sh && !sh.hidden) { closeSheet(); ev.preventDefault(); }
+    return;
+  }
+  if (ev.key !== 'Enter' && ev.key !== ' ') return;
+  const t = ev.target.closest('[data-act]');
+  if (!t || t.tagName === 'BUTTON' || t.tagName === 'A' || t.tagName === 'INPUT') return;
+  ev.preventDefault();
+  t.click();
+});
+
 /* ---------------- 事件 ---------------- */
 function bind() {
   $$('[data-go]').forEach(b => b.onclick = () => go(b.dataset.go));
 
-  // 內文被截斷才顯示「展開全文」
-  $$('.entry').forEach(card => {
-    const s = $('[data-story]', card);
-    if (!s || s.scrollHeight - s.clientHeight <= 3) return;
-    const b = document.createElement('span');
-    b.className = 'more';
-    b.dataset.act = 'expand';
-    b.textContent = '展開全文';
-    s.after(b);
-  });
+  syncMoreLinks();
 
   if (state.tab === 'submit') {
     const story = $('#f-story'), c = $('#c-story');
+    const nameEl = $('#f-name'), clsEl = $('#f-class'), consEl = $('#f-consent');
+    if (nameEl) nameEl.oninput = () => { state.draft.name = nameEl.value; };
+    if (clsEl) clsEl.oninput = () => { state.draft.class_label = clsEl.value; };
+    if (consEl) consEl.onchange = () => { state.draft.consent = consEl.checked; };
     if (story) {
-      story.oninput = () => { c.textContent = story.value.length; };
+      story.oninput = () => {
+        c.textContent = story.value.length;
+        state.draft.story = story.value;
+      };
       if (story.value) c.textContent = story.value.length;
     }
     const f = $('#f-photo');
@@ -408,7 +453,10 @@ document.addEventListener('click', async (ev) => {
   if (act === 'expand') {
     const card = t.closest('.entry');
     const s = $('[data-story]', card);
-    s.classList.add('open'); t.remove(); return;
+    if (s) s.classList.add('open');
+    if (t.dataset) t.setAttribute('aria-expanded', 'true');
+    t.remove();
+    return;
   }
 
   if (act === 'vote') {
@@ -447,6 +495,7 @@ document.addEventListener('click', async (ev) => {
     try {
       await DB.submit({ name, class_label: cls, story, photo: state.photo, device: deviceId() });
       state.photo = '';
+      state.draft = { name: '', class_label: '', story: '', consent: false };
       openSheet(`<h3>已送出，謝謝你</h3>
         <p class="sheet-sub">這份善意已經在榜上。若當事人日後不同意，可隨時要求移除。</p>
         <button class="btn block" data-act="close-sheet">看看榜單</button>

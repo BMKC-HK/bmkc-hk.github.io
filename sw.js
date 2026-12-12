@@ -1,9 +1,14 @@
-/* 善意榜 service worker — 網絡優先，快取作後備 */
-const CACHE = 'kindness-v24';
+/* 善意榜 service worker — 網絡優先，快取作後備
+ * 注意：index.html 用 app.css?v=NN 之類的版本參數載入，
+ * 所以查快取時必須 ignoreSearch，否則離線會全部 miss。
+ */
+const CACHE = 'kindness-v25';
 const SHELL = [
   './', './index.html', './app.css',
   './js/backend.js', './js/app.js',
-  './manifest.json', './icons/icon-192.png', './icons/icon-512.png'
+  './manifest.json',
+  './icons/icon-180.png', './icons/icon-192.png',
+  './icons/icon-512.png', './icons/icon-512-maskable.png'
 ];
 
 self.addEventListener('install', (e) => {
@@ -27,10 +32,20 @@ self.addEventListener('fetch', (e) => {
   e.respondWith(
     fetch(req)
       .then(res => {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put(req, copy)).catch(() => {});
+        }
         return res;
       })
-      .catch(() => caches.match(req).then(hit => hit || caches.match('./index.html')))
+      .catch(async () => {
+        const hit = await caches.match(req, { ignoreSearch: true });
+        if (hit) return hit;
+        if (req.mode === 'navigate') {
+          const shell = await caches.match('./index.html', { ignoreSearch: true });
+          if (shell) return shell;
+        }
+        return new Response('', { status: 504, statusText: 'offline' });
+      })
   );
 });
